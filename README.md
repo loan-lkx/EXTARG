@@ -1,0 +1,163 @@
+# EXTARG
+
+EXTARG（EXTreme-environment ARG locus attribution toolkit）是面向极端环境宏基因组（酸性矿山废水、盐湖、深地等）的抗生素抗性基因（ARG）宿主与复制子归属判定原型工具。
+
+工具采用种子引导邻域组装的技术范式：以 ARG 库提取的种子为锚点抓取侧翼读段并组装局部邻域，再融合 ARG 身份校验、复制子丰度，以及可移动遗传元件（MGE）、辅助耐药基因（MRG）、分类注释、保守结构域四类独立证据，输出内源背景基因或获得性可移动基因的判定、宿主物种、染色体/质粒倾向与独立标定的归属置信。上游独立检索通道共五套库：ARG 库、MGE 库、MRG 库、分类标记序列库、保守结构域库；ARG 库同时承担探针提取与 ARG 比对校验，其余四类库只负责各自维度的证据检索，不参与探针生成。
+
+当前版本已完成 `common/`、`seeds/`、`assemble/`、`evidence/` 的画像、过滤与打分核心算法闭环，流程调度、证据 I/O 层、五类上游检索产出链路、`score/` 证据融合/ARG 归属/置信汇总与 `report/` 渲染层；`probe` / `mine` 已接通 seeds 主链路入口，`pipeline` 可从 build-db 一键跑到 report；`report/` 只格式化既有 score 产物，不重算置信或新增判定。
+
+> 工具定名 EXTARG（EXTreme-environment ARG locus attribution toolkit）；CLI 入口为 `extarg`。
+
+## 安装
+
+```bash
+cd D:\bioinfo\EXTARG
+python -m pip install -e .
+```
+
+依赖：numpy、scipy、networkx、pytest（Python >= 3.10）；Biopython 不是运行依赖，代码不使用 Biopython。
+外部工具：`makeblastdb` 与 `blastn` 需可执行并位于 PATH，或分别通过 `build-db --makeblastdb`、`search --blastn` 指定路径；保守结构域库统一走 blastn 通路，不接入 hmmer/hmmsearch。
+
+## 用法
+
+### 1. 建库（一次性）
+
+```bash
+extarg build-db --db refdb \
+  --arg-fasta assets/arg_panel_env.fasta \
+  --tax-marker-fasta assets/tax_marker_panel.fasta \
+  --taxonomy ref/taxonomy.tsv \
+  --domain-marker-fasta assets/domain_marker_panel.fasta \
+  --mge-panel assets/mge_panel.fasta \
+  --mrg-panel assets/mrg_panel.fasta \
+  --threads 8
+```
+
+### 2. 一键运行
+
+```bash
+extarg run S1 \
+  --r1 data/S1_R1.fastq.gz --r2 data/S1_R2.fastq.gz \
+  --db refdb --workdir out \
+  --arg-fasta assets/arg_panel_env.fasta \
+  --tax-marker-fasta assets/tax_marker_panel.fasta \
+  --taxonomy ref/taxonomy.tsv \
+  --domain-marker-fasta assets/domain_marker_panel.fasta \
+  --mge-panel assets/mge_panel.fasta \
+  --mrg-panel assets/mrg_panel.fasta \
+  --input-fasta data/S1_R1.fastq.gz \
+  --ref-db assets/arg_panel_env.fasta \
+  --threads 8 --seed 0 --resume \
+  --k-long 31,55 --k-short 21 \
+  --max-radius 5000 --min-support 2 \
+  --model config/weights.json \
+  --ablate mge,mrg,domain \
+  --run-build-db \
+  --run-probe --overwrite-probe \
+  --run-mine --overwrite-mine \
+  --run-score --overwrite-score \
+  --run-report --overwrite-report \
+  --report-level locus
+```
+
+`run` 与别名 `pipeline` 共享同一组参数：配置建库输入时先执行 `build-db`，随后按 `probe → mine → search → evidence → score → report` 顺序分发。`probe.tsv`、`recruit.tsv` 与 `queries.fasta` 落在 `<workdir>/<SAMPLE>/`，score 与 report 产物分别落在 `<workdir>/<SAMPLE>/score/` 与 `<workdir>/<SAMPLE>/report/`。使用 `--no-run-probe` / `--no-run-mine` 可跳过入口步骤，`--overwrite-probe` / `--overwrite-mine` 可强制重算；`--no-run-score`、`--overwrite-score`、`--no-run-report`、`--overwrite-report` 对下游步骤含义相同。
+
+
+
+### 3. 分步执行（调试与消融）
+
+```bash
+extarg probe S1 --input-fasta data/S1_R1.fastq.gz --ref-db assets/arg_panel_env.fasta --workdir out
+extarg mine S1 --input-fasta data/S1_R1.fastq.gz --probe out/S1/probe.tsv --workdir out
+extarg probe --run-dir out/S1 --input-fasta data/S1_R1.fastq.gz --ref-db assets/arg_panel_env.fasta --overwrite
+extarg mine --run-dir out/S1 --input-fasta data/S1_R1.fastq.gz --overwrite
+extarg search S1 --db refdb --workdir out --taxonomy-map ref/taxonomy.tsv --threads 8
+extarg evidence S1 --db refdb --workdir out
+extarg score S1 --workdir out --hits-dir out/S1/hits --synteny-profile out/S1/evidence/synteny_profile.tsv --overwrite-score
+extarg report S1 --workdir out --report-level locus --overwrite
+extarg report --run-dir out/S1 --no-run
+extarg status S1 --workdir out
+```
+
+## 输入格式
+
+| 输入 | 格式 | 说明 |
+|---|---|---|
+| R1/R2 | FASTQ 或 FASTQ.gz | R1 必需，R2 可选（单端模式） |
+| ARG 库种子面板 | FASTA | 头部：`>family|allele|accession|source`，source 标注环境来源；兼具探针提取与 ARG 比对校验职能 |
+| 分类标记序列库 | FASTA | 头部：`>accession|species|replicon`，用于宿主物种分类证据的 blastn 检索 |
+| 分类标记映射 | TSV | taxonomy.tsv，每行 `登录号<TAB>物种名`，可省略第三列复制子 |
+| MGE / MRG 库面板 | FASTA | 从公共数据库自行构建 |
+| 保守结构域库 | FASTA | 头部：`>source|domain_id|domain_name`，例如 `Pfam|PF00001|ABC_transporter`；本轮统一走 blastn |
+| weights.json | JSON | 证据权重配置；评分公式与阈值由实现阶段定义，不在骨架中硬编码 |
+
+tax 证据以完整七级分类为主，分类高阶域仅作为层级名称，不单独作为判定依据；蛋白保守结构域与分类高阶域是两类不同语义。
+
+`assets/` 下的占位文件需由公共数据库自行构建，不得复制任何来源项目资源；`domain_kmers.tsv` 为旧 k-mer 路径占位，本轮 blastn 通路使用 `domain_marker_panel.fasta`。
+
+## 输出格式（落在 `<workdir>/<SAMPLE>/`）
+
+| 文件 | 说明 |
+|---|---|
+| `journal.tsv` | 追加式 TSV 步骤日志，供断点状态查询 |
+| `probe.tsv` | seeds 探针设计入口产物；固定字段为 `probe_id`、`seq`、`k`、`source_ref`、`position`、`strand`、`gc_content`、`melting_temp`、`ref_id`、`hit_count`、`unique`、`coverage_span`、`route` |
+| `read_channel.tsv` | 短 k-mer 直检命中明细（旧通道占位） |
+| `recruit.tsv` | seeds 索引检索入口产物；固定字段为 `read_id`、`probe_id`、`seed_hit_count`、`cluster_count`、`support`、`query_id` |
+| `queries.fasta` | mine 命中的 reads，作为 assemble 输入与 no-assemble 回退送检序列 |
+| `contigs.fasta` | 局部种子邻域组装 contig；仅围绕召回 ARG seed 双向延伸，不是全样本组装 |
+| `assembly_report.json` | 局部组装质检：contig 数、总长、N50、长度/覆盖度/不完整标记、seed 成功失败数 |
+| `search_queries.fasta` | 原始 reads 与 `contigs.fasta` 的只读合并查询，供 search 并行消费 |
+| `hits/arg_hits.tsv` | ARG 比对命中；仅产出 hit 表，不做家族/等位判定 |
+| `hits/mge_hits.tsv` | MGE 命中 |
+| `hits/mrg_hits.tsv` | 辅助耐药基因命中 |
+| `hits/tax_hits.tsv` | 宿主物种分类证据 |
+| `hits/domain_hits.tsv` | 蛋白保守结构域命中 |
+| `evidence/synteny_profile.tsv` | 四类辅助证据融合画像表 |
+| `score/features.json` | 每个 ARG 候选位点的五类原始 hits、evidence 画像、旧距离型 `SyntenyFeature`、归一化特征与 `feature_vector` |
+| `score/attribution_result.tsv` | ARG 位点归属结论与综合置信度；`arg_family` / `arg_allele`、`mobility_level` / `mobility_evidence`、`replicon_type` / `replicon_confidence` 为真实判定值或 NA，固定字段见下文 |
+| `score/confidence.json` | 原始 locus/contig/sample 三级统计 + `calibration` 元数据 + 每个位点的 `calibrated_confidence` / `confidence_tier` |
+| `report/result.json` | 每个 locus 的结论摘要、置信度与关键证据，字段来自 score 产物，不重新判定 |
+| `report/neighborhood.svg` | 基于 hits 与 evidence 画像绘制的邻域基因图，可被 XML 解析 |
+| `report/report.html` | 自包含离线 HTML，内嵌 CSS 与邻域图，展示归属、置信与证据摘要 |
+
+局部组装默认在 `mine` 后、`search` 前执行：先用 `probe.tsv` 与 `recruit.tsv` 定位召回 seed，再做 de Bruijn 建图、低覆盖 tip 修剪、bubble 合并/歧义保留、双向 seed 延伸和邻域截断；遇到分支、多路径、低覆盖或邻域半径上限时输出部分 contig 并在 `assembly_report.json` 标记 `incomplete`。一键流程可用 `--no-assemble` 跳过，仍以 `queries.fasta` 送检；也可单独运行 `extarg assemble --run-dir <run_dir>`。k-mer、最低覆盖度和邻域大小分别由 `--kmer-size`、`--min-coverage`、`--neighborhood-size` 配置，默认取首个 `k-long`、1 和 5000。当前实现只产出 contig 序列与质检信息，不写出 `graph.gfa`，也不改写上游 hit、evidence 画像或归属结果。
+
+`attribution_result.tsv` 固定字段：
+`contig_id`、`arg_family`、`arg_allele`、`evalue`、`identity`、`coverage`、`tax_assignment`、`tax_confidence`、`mge_linked`、`mrg_cooccur`、`synteny_score`、`final_confidence`、`locus_span`、`mobility_level`、`mobility_evidence`、`replicon_type`、`replicon_confidence`。`arg_family` / `arg_allele` 由 `evidence.arg.call_arg_family` 基于 ARG 比对行与参考面板元数据判定，不再固定写 `NA`；可通过 `score --arg-panel` 或一键流程同名参数提供 FASTA/TSV 面板，缺省时回退 hit subject 元数据。家族阈值默认为 identity ≥ 0.60、coverage ≥ 0.50，等位阈值默认为 identity ≥ 0.80、coverage ≥ 0.60，家族/等位得分差 ≤ 0.05 视为歧义；无命中、低 identity、跨家族歧义写 `NA`，面板缺等位元数据时只报家族。其它缺失证据统一写 `NA`，布尔值写 `true`/`false`，所有浮点置信度钳位在 `[0, 1]`；`report/result.json` 的 `score_fields` 直接复制这些结论，不重新判定。
+
+`mobility_level` / `mobility_evidence` 由 MGE hits、蛋白保守结构域与邻域 synteny 判定：邻近可靠 MGE（距离 ≤ 1000，identity ≥ 0.70，coverage ≥ 0.60）且有邻近可靠移动结构域（evalue ≤ 1e-5，score ≥ 30）为 `high`；仅部分 MGE 片段、结构域不完整或 MGE 与邻域信号冲突（mge_score ≤ 0.20）为 `medium`；仅远端弱命中为 `low`；无 MGE hits 为 `fixed`，冲突原因写入 `mobility_evidence`。`replicon_type` / `replicon_confidence` 由染色体/质粒分类标记、邻域 synteny 与 MGE 上下文判定：质粒标记支持度 ≥ 0.60 且无邻近染色体保守区为 `plasmid`；染色体标记支持度 ≥ 0.60 且 synteny composite ≥ 0.60 为 `chromosome`；标记冲突、支持度差 < 0.10、synteny 不连续或无标记为 `uncertain`，冲突详情保留在 `RepliconCall.marker_summary`，不新增导出字段，也不改变 report 渲染。
+
+`score --validation-set`（一键流程同名参数）接受带标注 TSV，必含 `locus_id` 与 `true_label`，可选 `raw_score` / `final_confidence` 或 `arg_identity`、`arg_coverage`、`mge_density`、`mrg_auxiliary_count`、`domain_hit_count`、`taxonomy_consistency`、`synteny_score` 特征列。`features.json` 每个位点新增 `feature_vector`，字段口径与上述特征列一致；缺失特征填 0。校准优先纯 Python 等距回归，sklearn 仅作可选依赖；sklearn 缺失时回退纯 Python 等距回归，验证集不可用或未给验证集时降级启发式。
+`confidence.json` 保留原有 `locus` / `contig` / `sample` / `thresholds` key，新增 `calibration.mode` / `calibration.backend` / `calibration.validation_count` 与 `calibrated_loci[].calibrated_confidence` / `confidence_tier`，只修正置信数值，不修改 `attribution_result.tsv` 的归属结论；三级分档边界为 `high ≥ 0.7`、`medium ≥ 0.4`，其余为 `low`。术语统一：工具名 EXTARG，CLI 入口 `extarg`。
+
+JSON 字段均为 EXTARG 自有命名，`score/` 产物由 `extarg/score/` 定义；`report/result.json` 由 `extarg/report/schema.py` 定义，`report/neighborhood.svg` 由 `extarg/report/svg.py` 绘制，`report/report.html` 由 `extarg/report/html.py` 组装。
+
+## 开发阶段
+
+| 阶段 | 内容 |
+|---|---|
+| P0 | 通用 IO、k-mer、抽样、日志；分层招募；单 k 局部组装；五类检索与 hits 产出；score 证据融合、ARG 归属与置信汇总；report 渲染层 |
+| P1 | 内源/获得二分类、复制子判定、保守结构域判定、独立置信标定与消融开关 |
+| P2 | 极端环境模拟数据生成器、置信阈值标定、双端路径消解、极低深度第二引擎、公开数据验证与性能优化 |
+
+## 目录结构
+
+```text
+extarg/
+  cli.py                 命令行入口
+  pipeline.py            流程编排与断点续跑
+  common/                序列 IO、k-mer、抽样、比对、状态日志
+  seeds/                 面板、探针、读段直检、招募
+  assemble/              局部图、路径消解、延伸、contig
+  evidence/              ARG/丰度/MGE/MRG/分类注释/保守结构域/共定位
+  score/                 特征、评分、归属、置信
+  report/                JSON 结构、SVG、HTML
+assets/                   自建面板占位
+tests/                    骨架占位测试
+```
+
+## 测试
+
+```bash
+python -m pytest -q
+```

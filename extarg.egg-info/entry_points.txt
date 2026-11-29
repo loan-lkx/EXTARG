@@ -1,0 +1,2 @@
+[console_scripts]
+extarg = extarg.cli:main

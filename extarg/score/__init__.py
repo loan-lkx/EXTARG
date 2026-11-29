@@ -1,0 +1,51 @@
+"""特征融合、归属判定与独立置信标定。"""
+
+from extarg.score.attribution import (
+    ATTRIBUTION_FIELDS,
+    DEFAULT_WEIGHTS,
+    NA,
+    AttributionRecord,
+    AttributionVerdict,
+    EvidenceBundle,
+    MobilityCall,
+    RepliconCall,
+    assign_argin_locus,
+    classify_mobility,
+    combine_confidence,
+    decide_replicon,
+    evidence_signals,
+    iter_attribution_results,
+    load_attribution_results,
+    merge_all_evidence,
+    write_attribution_results,
+)
+from extarg.score.feature_export import (
+    HIGH_CONFIDENCE_THRESHOLD,
+    MEDIUM_CONFIDENCE_THRESHOLD,
+    compute_confidence_summary,
+    dump_features_json,
+)
+
+__all__ = [
+    "NA",
+    "ATTRIBUTION_FIELDS",
+    "DEFAULT_WEIGHTS",
+    "HIGH_CONFIDENCE_THRESHOLD",
+    "MEDIUM_CONFIDENCE_THRESHOLD",
+    "AttributionRecord",
+    "AttributionVerdict",
+    "EvidenceBundle",
+    "MobilityCall",
+    "RepliconCall",
+    "assign_argin_locus",
+    "classify_mobility",
+    "combine_confidence",
+    "decide_replicon",
+    "compute_confidence_summary",
+    "dump_features_json",
+    "evidence_signals",
+    "iter_attribution_results",
+    "load_attribution_results",
+    "merge_all_evidence",
+    "write_attribution_results",
+]
