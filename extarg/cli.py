@@ -76,6 +76,8 @@ def _add_pipeline_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--domain-marker-fasta", type=Path, default=None, help="build-db 的保守结构域 marker FASTA")
     parser.add_argument("--mge-panel", type=Path, default=None, help="build-db 的 MGE 面板 FASTA")
     parser.add_argument("--mrg-panel", type=Path, default=None, help="build-db 的 MRG 面板 FASTA")
+    parser.add_argument("--mrg-mode", choices=("blastn", "blastx"), default="blastx", help="MRG 检索模式；默认 blastx 使用蛋白面板")
+    parser.add_argument("--blastx", type=Path, default=None, help="blastx 可执行文件路径，默认从 PATH 查找")
     _add_runtime_args(parser)
     parser.add_argument("--resume", action="store_true", help="依据状态日志跳过已完成步骤")
     parser.add_argument("--k-long", type=_k_list, default="31,55", help="长 k-mer 探针长度")
@@ -118,6 +120,7 @@ def build_parser() -> argparse.ArgumentParser:
     build_db.add_argument("--domain-marker-fasta", type=Path, required=True, help="保守结构域 marker 序列 FASTA（blastn 通路）")
     build_db.add_argument("--mge-panel", type=Path, required=True, help="MGE 面板 FASTA")
     build_db.add_argument("--mrg-panel", type=Path, required=True, help="MRG 面板 FASTA")
+    build_db.add_argument("--mrg-mode", choices=("blastn", "blastx"), default="blastx", help="MRG 建库模式；默认 blastx 建立蛋白库")
     build_db.add_argument("--makeblastdb", type=Path, default=None, help="makeblastdb 可执行文件路径，默认从 PATH 查找")
     _add_runtime_args(build_db)
     build_db.add_argument("--force", action="store_true", help="覆盖已存在的库")
@@ -223,7 +226,9 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("--hits-dir", type=Path, default=None, help="hits 输出目录，默认 <workdir>/<sample>/hits")
     search.add_argument("--taxonomy-map", type=Path, default=None, help="登录号到物种名映射 TSV，用于 tax 检索")
     search.add_argument("--blastn", type=Path, default=None, help="blastn 可执行文件路径，默认从 PATH 查找")
-    search.add_argument("--evalue", type=float, default=1e-5, help="blastn 输出 E-value 上限")
+    search.add_argument("--blastx", type=Path, default=None, help="blastx 可执行文件路径，默认从 PATH 查找")
+    search.add_argument("--mrg-mode", choices=("blastn", "blastx"), default="blastx", help="MRG 检索模式；默认 blastx 使用蛋白面板")
+    search.add_argument("--evalue", type=float, default=1e-5, help="blastn/blastx 输出 E-value 上限")
     search.add_argument("--arg", action=argparse.BooleanOptionalAction, default=True, help="启用或跳过 ARG 检索")
     search.add_argument("--mge", action=argparse.BooleanOptionalAction, default=True, help="启用或跳过 MGE 检索")
     search.add_argument("--mrg", action=argparse.BooleanOptionalAction, default=True, help="启用或跳过 MRG 检索")
@@ -328,6 +333,7 @@ def _handle_run(args: argparse.Namespace) -> None:
         (args.domain_marker_fasta, "保守结构域 marker FASTA"),
         (args.mge_panel, "MGE 面板 FASTA"),
         (args.mrg_panel, "MRG 面板 FASTA"),
+        (args.blastx, "blastx 可执行文件"),
         (args.model, "证据权重配置"),
     )
     for path, label in optional_inputs:
@@ -385,6 +391,7 @@ def _handle_search(args: argparse.Namespace) -> None:
     _check_file(args.contigs, "contigs.fasta")
     _check_file(args.taxonomy_map, "分类学映射")
     _check_file(args.blastn, "blastn 可执行文件")
+    _check_file(args.blastx, "blastx 可执行文件")
     pipeline.dispatch_step("search", vars(args))
 
 

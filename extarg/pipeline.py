@@ -125,12 +125,17 @@ def _journal_path(params: dict[str, Any]) -> Path:
     return _run_dir(params) / "journal.tsv"
 
 
-def _is_valid_blast_db(prefix: Path) -> bool:
-    """检查 blast 核苷酸库是否已存在且非空。"""
-    suffixes = (".nin", ".ndb", ".not", ".nto", ".njs")
+def _is_valid_blast_db(prefix: Path, dbtype: str = "nucl") -> bool:
+    """检查指定类型 blast 库是否已存在且非空。"""
+    suffixes = {
+        "nucl": (".nin", ".ndb", ".not", ".nto", ".njs"),
+        "prot": (".phr", ".pin", ".psq", ".pjs", ".pog"),
+    }
+    if dbtype not in suffixes:
+        raise ValueError(f"不支持的 dbtype：{dbtype!r}")
     return any(
         Path(f"{prefix}{suffix}").is_file() and Path(f"{prefix}{suffix}").stat().st_size > 0
-        for suffix in suffixes
+        for suffix in suffixes[dbtype]
     )
 
 
@@ -203,19 +208,27 @@ def build_reference_db(params: dict[str, Any], *, force: bool | None = None) -> 
     from extarg.common import blast
 
     effective_force = bool(params.get("force", False)) if force is None else force
+    mrg_mode = str(params.get("mrg_mode", "blastx"))
+    if mrg_mode not in ("blastn", "blastx"):
+        raise PipelineStepError("build-db", f"不支持的 mrg_mode：{mrg_mode}")
+
+    def dbtype_for(name: str) -> str:
+        return "prot" if name == "mrg" and mrg_mode == "blastx" else "nucl"
+
     db_dir = _as_path(params["db"])
     log_path = str(_journal_path(params))
     targets = _configured_db_targets(params, db_dir)
     pending = [
         target
         for target in targets
-        if effective_force or not _is_valid_blast_db(target[2])
+        if effective_force or not _is_valid_blast_db(target[2], dbtype_for(target[0]))
     ]
     if not pending:
         return "skipped"
 
     runner = BlastRunner(
         blastn=_as_path(params["blastn"]) if params.get("blastn") else None,
+        blastx=_as_path(params["blastx"]) if params.get("blastx") else None,
         makeblastdb=_as_path(params["makeblastdb"]) if params.get("makeblastdb") else None,
         threads=int(params.get("threads", 1)),
     )
@@ -229,6 +242,7 @@ def build_reference_db(params: dict[str, Any], *, force: bool | None = None) -> 
                 runner,
                 fasta,
                 prefix,
+                dbtype=dbtype_for(name),
                 threads=runner.threads,
                 evalue=float(params.get("evalue", 1e-5)),
                 force=effective_force,
@@ -736,6 +750,7 @@ def _run_search(params: dict[str, Any]) -> None:
     hits_dir.mkdir(parents=True, exist_ok=True)
     runner = BlastRunner(
         blastn=_as_path(params["blastn"]) if params.get("blastn") else None,
+        blastx=_as_path(params["blastx"]) if params.get("blastx") else None,
         makeblastdb=_as_path(params["makeblastdb"]) if params.get("makeblastdb") else None,
         threads=int(params.get("threads", 1)),
     )
@@ -747,6 +762,11 @@ def _run_search(params: dict[str, Any]) -> None:
         "step": "search",
         "blastn": runner.blastn,
     }
+    mrg_mode = str(params.get("mrg_mode", "blastx"))
+    if mrg_mode not in ("blastn", "blastx"):
+        raise PipelineStepError("search", f"不支持的 mrg_mode：{mrg_mode}")
+    mrg_common = dict(common)
+    mrg_common.update({"mrg_mode": mrg_mode, "blastx": runner.blastx})
 
     if params.get("arg", True):
         arg_hits = arg.search_arg_library(contigs_path, _arg_db_prefix(db_dir), **common)
@@ -755,7 +775,7 @@ def _run_search(params: dict[str, Any]) -> None:
         mge_hits = mge.search_mge_library(contigs_path, db_dir / "mge", **common)
         mge.write_mge_hits(mge_hits, hits_dir / "mge_hits.tsv")
     if params.get("mrg", True):
-        mrg_hits = mrg.search_mrg_panel(contigs_path, db_dir / "mrg", **common)
+        mrg_hits = mrg.search_mrg_panel(contigs_path, db_dir / "mrg", **mrg_common)
         mrg.write_mrg_hits(mrg_hits, hits_dir / "mrg_hits.tsv")
     if params.get("taxonomy", True):
         taxonomy_map = params.get("taxonomy_map") or params.get("taxonomy_tsv")

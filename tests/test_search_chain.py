@@ -64,7 +64,7 @@ def _patch_searches(
     rows_by_name: dict[str, list[AlignmentRow]],
     called: list[str] | None = None,
 ) -> None:
-    """把各证据模块的 blastn 调用替换为按库名返回数据。"""
+    """把各证据模块的 blast 调用替换为按库名返回数据。"""
     modules = {
         "arg": arg,
         "mge": mge,
@@ -88,6 +88,8 @@ def _patch_searches(
             return list(rows_by_name[name])
 
         monkeypatch.setattr(module, "run_blastn", fake_run)
+        if name == "mrg":
+            monkeypatch.setattr(module, "run_blastx", fake_run)
 
 
 def _params(tmp_path: Path, **overrides: object) -> dict[str, object]:

@@ -171,6 +171,130 @@ def card_records_to_rows(
     return rows
 
 
+def parse_bacmet_header(header: str) -> tuple[str, str, str, str]:
+    parts = [part.strip() for part in header.split("|")]
+    if len(parts) < 3:
+        raise ValueError(f"unexpected BacMet header: {header}")
+    bacmet_id = parts[0]
+    if len(parts) >= 5 and parts[2] in ("tr", "sp"):
+        gene = parts[1]
+        accession = parts[3]
+        description = " ".join(parts[4:])
+    elif len(parts) >= 4 and parts[1] in ("tr", "sp"):
+        gene = ""
+        accession = parts[2]
+        description = " ".join(parts[3:])
+    else:
+        gene = parts[1]
+        accession = parts[2]
+        description = " ".join(parts[3:])
+    if not bacmet_id or not accession:
+        raise ValueError(f"incomplete BacMet header: {header}")
+    return bacmet_id, gene, accession, description
+
+
+def load_bacmet_mapping(path: Path) -> dict[tuple[str, str], dict[str, str]]:
+    result: dict[tuple[str, str], dict[str, str]] = {}
+    for row in read_named_tsv(path, ["BacMet_ID", "Gene_name", "Accession"]):
+        key = (row["BacMet_ID"], row["Accession"])
+        if not key[0] or not key[1] or not row["Gene_name"]:
+            raise ValueError(f"incomplete BacMet mapping row: {row}")
+        if key in result and result[key] != row:
+            raise ValueError(f"conflicting BacMet mapping for {key}")
+        result[key] = row
+    return result
+
+
+def infer_bacmet_mrg_type(gene: str, description: str) -> str:
+    text = f"{description} {gene}".upper()
+    gene_upper = gene.upper()
+    regulator = (
+        "REGULATOR",
+        "REPRESSOR",
+        "ACTIVATOR",
+        "RESPONSE REGULATOR",
+        "TWO-COMPONENT",
+        "SENSOR KINASE",
+        "TRANSCRIPTION",
+        "DNA-BINDING",
+    )
+    efflux = (
+        "EFFLUX",
+        "PUMP",
+        "TRANSPORTER",
+        "TRANSPORT PROTEIN",
+        "PERMEASE",
+        "PORTER",
+        "MEMBRANE FUSION",
+        "MULTIDRUG RESISTANCE",
+        "RND FAMILY",
+    )
+    porin = ("PORIN", "OUTER MEMBRANE PROTEIN", "OUTER MEMBRANE CHANNEL", "OMP")
+    modifier = (
+        "REDUCTASE",
+        "OXIDASE",
+        "DEHYDROGENASE",
+        "METHYLTRANSFERASE",
+        "ACETYLTRANSFERASE",
+        "TRANSFERASE",
+        "HYDROLASE",
+        "PHOSPHATASE",
+        "KINASE",
+        "GLUTAREDOXIN",
+        "METALLOTHIONEIN",
+        "SUPEROXIDE DISMUTASE",
+        "CATALASE",
+        "PEROXIDASE",
+        "SYNTHASE",
+        "ISOMERASE",
+        "DECARBOXYLASE",
+        "AMIDASE",
+        "NITROREDUCTASE",
+        "OXIDOREDUCTASE",
+    )
+    if any(term in text for term in regulator):
+        return "regulator"
+    if any(term in text for term in efflux):
+        return "efflux"
+    if any(term in text for term in porin) or gene_upper.startswith(("OMP", "OPR", "POR")):
+        return "porin"
+    if any(term in text for term in modifier):
+        return "modifier"
+    if gene_upper.startswith(("ACR", "ADE", "MEX", "EMR", "MDF", "QAC", "EBR", "MRS", "MDT", "SUG", "NOR", "SME", "BCR", "ABE", "TOL")):
+        return "efflux"
+    if gene_upper.startswith(("ARS", "SOD", "KAT", "AHP", "TRX", "GST", "MER", "NAR", "NIR", "URE")):
+        return "modifier"
+    if gene_upper.endswith(("R", "S")):
+        return "regulator"
+    return "other"
+
+
+def bacmet_records_to_fasta(
+    records: list[tuple[str, str]],
+    mapping: dict[tuple[str, str], dict[str, str]],
+) -> list[tuple[str, str]]:
+    result: list[tuple[str, str]] = []
+    seen_names: set[str] = set()
+    for header, sequence in records:
+        bacmet_id, gene, accession, description = parse_bacmet_header(header)
+        row = mapping.get((bacmet_id, accession))
+        if row is None:
+            raise ValueError(f"BacMet header missing from mapping: {header}")
+        mapped_gene = row["Gene_name"]
+        header_gene = safe_header_field(gene, keep_spaces=False).upper()
+        mapped_key = safe_header_field(mapped_gene, keep_spaces=False).upper()
+        aliases = {("OPMD/NMPC", "OMPD/NMPC"), ("COPA", "PCOA")}
+        if header_gene and header_gene != mapped_key and (header_gene, mapped_key) not in aliases:
+            raise ValueError(f"BacMet gene mismatch for {bacmet_id}/{accession}: {gene} vs {mapped_gene}")
+        mrg_type = infer_bacmet_mrg_type(mapped_gene, description)
+        name = safe_header_field(f"{bacmet_id}_{mapped_gene}_{accession}", keep_spaces=False)
+        if name in seen_names:
+            raise ValueError(f"duplicate BacMet panel name: {name}")
+        seen_names.add(name)
+        result.append((f"{mrg_type}|BacMet2|{name}", sequence))
+    return result
+
+
 def render_fasta(records: list[tuple[str, str]]) -> str:
     buffer = io.StringIO(newline="\n")
     for header, sequence in records:
@@ -268,6 +392,30 @@ def normalize_panel(panel: dict, root: Path, out_dir: Path) -> dict:
         source_paths.append(path)
     target = out_dir / panel["target"]
     target.parent.mkdir(parents=True, exist_ok=True)
+    if panel.get("transform") == "bacmet_exp":
+        by_role: dict[str, list[Path]] = defaultdict(list)
+        for source in panel.get("inputs", []):
+            by_role[source.get("role", "primary")].append(resolve_path(root, source["path"]))
+
+        def single_role(role: str) -> Path:
+            paths = by_role.get(role, [])
+            if len(paths) != 1:
+                raise ValueError(f"BacMet panel expects exactly one '{role}' input")
+            return paths[0]
+
+        if kind != "fasta":
+            raise ValueError("BacMet panel transform supports only fasta targets")
+        records = list(iter_fasta(single_role("sequences")))
+        mapping = load_bacmet_mapping(single_role("mapping"))
+        canonical = canonical_fasta(bacmet_records_to_fasta(records, mapping), fields, allowed)
+        write_text(target, render_fasta(canonical))
+        return {
+            "id": panel["id"],
+            "kind": kind,
+            "path": relative_path(target, root),
+            "record_count": len(canonical),
+            "sources": [relative_path(path, root) for path in source_paths],
+        }
     if panel.get("transform") == "card_protein_homolog":
         by_role: dict[str, list[Path]] = defaultdict(list)
         for source in panel.get("inputs", []):
@@ -363,30 +511,50 @@ def validate_panel(panel: dict, root: Path, out_dir: Path) -> dict:
 def build_sources_report(config: dict, root: Path) -> list[dict]:
     entries: list[dict] = []
     seen: dict[tuple[str, str], dict] = {}
+
+    def add_source(panel_id: str | None, source: dict) -> None:
+        path = resolve_path(root, source["path"])
+        used_by = list(source.get("used_by", []))
+        if not used_by and panel_id is not None and "used_by" not in source:
+            used_by = [panel_id]
+        entry = {
+            "panel_id": panel_id,
+            "role": source.get("role", "primary"),
+            "path": relative_path(path, root),
+            "url": source.get("url"),
+            "download_page": source.get("download_page"),
+            "version": source.get("version"),
+            "access_date": source.get("access_date"),
+            "license": source.get("license"),
+            "citation": source.get("citation"),
+            "provenance_status": source.get("provenance_status", "unspecified"),
+            "sha256": None,
+            "byte_size": None,
+            "used_by": used_by,
+        }
+        key = (entry["path"], entry["role"])
+        if path.is_file():
+            actual = sha256_file(path)
+            expected = source.get("sha256")
+            if expected and expected.lower() != actual:
+                raise ValueError(f"sha256 mismatch for {entry['path']}: expected {expected.lower()}, got {actual}")
+            entry["sha256"] = actual
+            entry["byte_size"] = path.stat().st_size
+        elif source.get("sha256"):
+            raise FileNotFoundError(f"source with configured sha256 is missing: {entry['path']}")
+        if key in seen:
+            for panel in entry["used_by"]:
+                if panel not in seen[key]["used_by"]:
+                    seen[key]["used_by"].append(panel)
+            return
+        seen[key] = entry
+        entries.append(entry)
+
+    for source in config.get("sources", []):
+        add_source(source.get("panel_id"), source)
     for panel in config["panels"]:
         for source in panel.get("inputs", []):
-            path = resolve_path(root, source["path"])
-            entry = {
-                "panel_id": panel["id"],
-                "role": source.get("role", "primary"),
-                "path": relative_path(path, root),
-                "url": source.get("url"),
-                "download_page": source.get("download_page"),
-                "version": source.get("version"),
-                "license": source.get("license"),
-                "citation": source.get("citation"),
-                "provenance_status": source.get("provenance_status", "unspecified"),
-                "used_by": [panel["id"]],
-            }
-            key = (entry["path"], entry["role"])
-            if key in seen:
-                seen[key]["used_by"].append(panel["id"])
-                continue
-            if path.is_file():
-                entry["sha256"] = sha256_file(path)
-                entry["byte_size"] = path.stat().st_size
-            seen[key] = entry
-            entries.append(entry)
+            add_source(panel["id"], source)
     return entries
 
 

@@ -29,7 +29,8 @@ extarg build-db --db refdb \
   --taxonomy ref/taxonomy.tsv \
   --domain-marker-fasta assets/domain_marker_panel.fasta \
   --mge-panel assets/mge_panel.fasta \
-  --mrg-panel assets/mrg_panel.fasta \
+  --mrg-panel assets/panels/mrg_panel.fasta \
+  --mrg-mode blastx \
   --threads 8
 ```
 
@@ -44,7 +45,8 @@ extarg run S1 \
   --taxonomy ref/taxonomy.tsv \
   --domain-marker-fasta assets/domain_marker_panel.fasta \
   --mge-panel assets/mge_panel.fasta \
-  --mrg-panel assets/mrg_panel.fasta \
+  --mrg-panel assets/panels/mrg_panel.fasta \
+  --mrg-mode blastx \
   --input-fasta data/S1_R1.fastq.gz \
   --ref-db assets/arg_panel_env.fasta \
   --threads 8 --seed 0 --resume \
@@ -87,13 +89,14 @@ extarg status S1 --workdir out
 | ARG 库种子面板 | FASTA | 头部：`>family|allele|accession|source`，source 标注环境来源；兼具探针提取与 ARG 比对校验职能 |
 | 分类标记序列库 | FASTA | 头部：`>accession|species|replicon`，用于宿主物种分类证据的 blastn 检索 |
 | 分类标记映射 | TSV | taxonomy.tsv，每行 `登录号<TAB>物种名`，可省略第三列复制子 |
-| MGE / MRG 库面板 | FASTA | 从公共数据库自行构建 |
+| MGE 库面板 | FASTA | 头部：`>mge_type|source|name`，从公共数据库自行构建 |
+| MRG 蛋白面板 | FASTA | 头部：`>mrg_type|source|name`，`mrg_type` 取 `efflux`/`porin`/`regulator`/`modifier`/`other`；默认走 blastx，当前由 BacMet2 EXP 753 条蛋白序列归一化生成 |
 | 保守结构域库 | FASTA | 头部：`>source|domain_id|domain_name`，例如 `Pfam|PF00001|ABC_transporter`；本轮统一走 blastn |
 | weights.json | JSON | 证据权重配置；评分公式与阈值由实现阶段定义，不在骨架中硬编码 |
 
 tax 证据以完整七级分类为主，分类高阶域仅作为层级名称，不单独作为判定依据；蛋白保守结构域与分类高阶域是两类不同语义。
 
-`assets/` 下的占位文件需由公共数据库自行构建，不得复制任何来源项目资源；`domain_kmers.tsv` 为旧 k-mer 路径占位，本轮 blastn 通路使用 `domain_marker_panel.fasta`。
+`assets/sources.json` 记录各面板来源、版本、SHA256 与 provenance 状态；ARG 面板来自 CARD 4.0.2（verified），MRG 面板来自 BacMet2 EXP（downloaded，已接入 blastx），MGE/tax/domain 仍为 smoke-test。`domain_kmers.tsv` 为旧 k-mer 路径占位，本轮 blastn 通路使用 `domain_marker_panel.fasta`。
 
 ## 输出格式（落在 `<workdir>/<SAMPLE>/`）
 

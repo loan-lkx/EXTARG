@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -282,3 +283,104 @@ def test_normalize_tsv_honors_configured_delimiter(tmp_path):
     assert (tmp_path / "assets/panels/taxonomy.tsv").read_text(encoding="utf-8") == (
         "TX1\tEscherichia coli\nTX2\tEscherichia coli\n"
     )
+
+
+def test_manifest_includes_top_level_sources_with_verified_sha256(tmp_path):
+    source_path = tmp_path / "assets/raw/mrg/bacmet2.fasta"
+    write_text(source_path, ">BAC0001\nACGT\n")
+    digest = hashlib.sha256(source_path.read_bytes()).hexdigest()
+    config_path = make_config(tmp_path, [])
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config["sources"] = [
+        {
+            "panel_id": "mrg",
+            "role": "sequences",
+            "path": "assets/raw/mrg/bacmet2.fasta",
+            "url": None,
+            "download_page": "http://example.test/source",
+            "sha256": digest,
+            "version": "2.0",
+            "access_date": "2026-11-30",
+            "license": "test license",
+            "citation": "Example et al. 2018",
+            "provenance_status": "downloaded",
+            "used_by": [],
+        }
+    ]
+    write_text(config_path, json.dumps(config))
+    assert build_assets.main(["--config", str(config_path), "validate"]) == 0
+    manifest = json.loads((tmp_path / "assets/manifest.json").read_text(encoding="utf-8"))
+    assert len(manifest["sources"]) == 1
+    assert manifest["sources"][0]["sha256"] == digest
+    assert manifest["sources"][0]["access_date"] == "2026-11-30"
+    assert manifest["sources"][0]["byte_size"] == source_path.stat().st_size
+    assert manifest["sources"][0]["used_by"] == []
+
+
+def test_manifest_rejects_source_sha256_mismatch(tmp_path, capsys):
+    write_text(tmp_path / "assets/raw/mrg/bacmet2.fasta", ">BAC0001\nACGT\n")
+    config_path = make_config(tmp_path, [])
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config["sources"] = [
+        {
+            "panel_id": "mrg",
+            "role": "sequences",
+            "path": "assets/raw/mrg/bacmet2.fasta",
+            "sha256": "0" * 64,
+            "provenance_status": "downloaded",
+        }
+    ]
+    write_text(config_path, json.dumps(config))
+    assert build_assets.main(["--config", str(config_path), "validate"]) == 1
+    assert "sha256 mismatch" in capsys.readouterr().err
+
+
+def test_bacmet_exp_transform_creates_protein_panel(tmp_path):
+    write_text(
+        tmp_path / "assets/raw/bacmet/sequences.fasta",
+        ">BAC0001|abeM|tr|Q5FAM9|Q5FAM9_ACIBA Multidrug efflux pump OS=Acinetobacter baumannii\n"
+        "MKKL\n"
+        ">BAC0290|opmD/nmpC|sp|P37592|OMPD_SALTY Outer membrane porin protein OmpD OS=Salmonella\n"
+        "MKKM\n"
+        ">BAC0744|tr|F4ZBX1|F4ZBX1_XANCI Hypothetical transcriptional repressor OS=Xanthomonas\n"
+        "MKTR\n"
+        ">BAC0999|xyzA|tr|XYZ999|XYZ999_TESTA Uncharacterized protein OS=Test\n"
+        "MKXY\n",
+    )
+    write_text(
+        tmp_path / "assets/raw/bacmet/mapping.tsv",
+        "BacMet_ID\tGene_name\tAccession\tOrganism\tLocation\tCompound\n"
+        "BAC0001\tabeM\tQ5FAM9\tAcinetobacter baumannii\tChromosome\tEthidium Bromide\n"
+        "BAC0290\tompD/nmpC\tP37592\tSalmonella\tChromosome\tMethyl Viologen\n"
+        "BAC0744\tcop-unnamed\tF4ZBX1\tXanthomonas\tChromosome\tCopper\n"
+        "BAC0999\txyzA\tXYZ999\tTest\tChromosome\tUnknown\n",
+    )
+    inputs = [
+        {"role": "sequences", "path": "assets/raw/bacmet/sequences.fasta"},
+        {"role": "mapping", "path": "assets/raw/bacmet/mapping.tsv"},
+    ]
+    config_path = make_config(
+        tmp_path,
+        [
+            panel(
+                "mrg",
+                "fasta",
+                "mrg_panel.fasta",
+                ["mrg_type", "source", "name"],
+                "",
+                allowed={
+                    "mrg_type": ["efflux", "porin", "regulator", "modifier", "other"]
+                },
+                transform="bacmet_exp",
+                inputs=inputs,
+            )
+        ],
+    )
+    assert build_assets.main(["--config", str(config_path), "normalize"]) == 0
+    result = (tmp_path / "assets/panels/mrg_panel.fasta").read_text(encoding="utf-8")
+    assert (
+        ">efflux|BacMet2|BAC0001_abeM_Q5FAM9\nMKKL\n"
+        ">other|BacMet2|BAC0999_xyzA_XYZ999\nMKXY\n"
+        ">porin|BacMet2|BAC0290_ompD/nmpC_P37592\nMKKM\n"
+        ">regulator|BacMet2|BAC0744_cop-unnamed_F4ZBX1\nMKTR\n"
+    ) == result

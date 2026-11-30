@@ -1,12 +1,14 @@
 import copy
 
 from extarg.assemble.contigs import LocalContig
+from extarg.common.blast import AlignmentRow
 from extarg.evidence.mrg import (
     MRGHit,
     MRGProfile,
     MRGType,
     build_mrg_profiles,
     filter_mrg_hits,
+    search_mrg_panel,
 )
 
 
@@ -173,3 +175,35 @@ def test_build_mrg_profiles_multiple_types():
     assert profile.type_diversity == 4
     assert profile.total_mrg_length == 105
     assert profile.mrg_fraction == 1.0
+
+
+def test_search_mrg_panel_blastx_uses_query_coordinates_for_strand():
+    contig = make_contig("c1", 100)
+    row = AlignmentRow(
+        query_id="c1",
+        subject_id="other|BacMet2|BAC0001_test",
+        identity=96.0,
+        alignment_length=78,
+        query_start=77,
+        query_end=9,
+        subject_start=1,
+        subject_end=26,
+        evalue=1e-20,
+        bitscore=150.0,
+    )
+    hits = search_mrg_panel(contig, [row], mrg_mode="blastx")
+    assert len(hits) == 1
+    assert hits[0].start == 9
+    assert hits[0].end == 77
+    assert hits[0].strand == "-"
+    assert hits[0].mrg_type is MRGType.OTHER
+    assert hits[0].identity == 0.96
+
+
+def test_search_mrg_panel_rejects_unknown_mode():
+    try:
+        search_mrg_panel(make_contig("c1", 100), [], mrg_mode="protein")
+    except ValueError as error:
+        assert "mrg_mode" in str(error)
+    else:
+        raise AssertionError("unknown mrg_mode should fail")

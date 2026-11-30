@@ -109,3 +109,51 @@ def test_blastn_failures_raise_and_log(
             step="search",
         )
     assert "failed" in journal_path.read_text(encoding="utf-8")
+
+
+def test_makeblastdb_protein_dbtype(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """蛋白库使用 -dbtype prot 并通过 .phr 索引判定已存在。"""
+    ref = tmp_path / "prot.fasta"
+    ref.write_text(">p1\nMAKSGTEGKLIEDGIAKGVEGKGLGKL\n", encoding="utf-8")
+    prefix = tmp_path / "db" / "prot"
+    calls: list[list[str]] = []
+
+    def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(command)
+        Path(f"{prefix}.phr").write_text("index", encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(blast.subprocess, "run", fake_run)
+    assert blast.run_makeblastdb(_runner(), ref, prefix, dbtype="prot") == prefix
+    assert calls[0][calls[0].index("-dbtype") + 1] == "prot"
+
+    blast.run_makeblastdb(_runner(), ref, prefix, dbtype="prot")
+    assert len(calls) == 1
+
+
+def test_blastx_parses_tabular_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """blastx 输出 outfmt 6 并保留 query 方向坐标。"""
+    query = tmp_path / "queries.fasta"
+    query.write_text(">q1\nACGT\n", encoding="utf-8")
+    output = tmp_path / "blastx.tsv"
+    row = "q1\ts1|efflux|x\t96\t78\t0\t0\t77\t9\t1\t27\t1e-20\t150\n"
+
+    def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        assert command[0] == blastx_executable
+        assert command[command.index("-outfmt") + 1] == "6"
+        Path(command[command.index("-out") + 1]).write_text(row, encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(blast.subprocess, "run", fake_run)
+    blastx_executable = str(Path("/custom/blastx"))
+    runner = blast.BlastRunner(blastx=Path(blastx_executable))
+    rows = blast.run_blastx(runner, query, tmp_path / "db" / "prot", output)
+    assert len(rows) == 1
+    assert rows[0].query_start == 77
+    assert rows[0].query_end == 9
+    assert rows[0].subject_start == 1
+    assert output.is_file()

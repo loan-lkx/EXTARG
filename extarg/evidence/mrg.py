@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Dict, List
 
 from extarg.assemble.contigs import LocalContig
-from extarg.common.blast import AlignmentRow, BlastRunner, run_blastn
+from extarg.common.blast import AlignmentRow, BlastRunner, run_blastn, run_blastx
 from extarg.common.fastx import read_fastx
 from extarg.evidence import io_utils
 from extarg.evidence.abundance import RepliconAbundance
@@ -32,6 +32,7 @@ class MRGType(enum.Enum):
     PORIN = "porin"
     REGULATOR = "regulator"
     MODIFIER = "modifier"
+    OTHER = "other"
 
 
 @dataclass
@@ -189,17 +190,27 @@ def _load_query_contigs(path: str | Path) -> List[LocalContig]:
 
 
 def _infer_mrg_type(subject_id: str) -> MRGType:
-    """按 subject 标识推断 MRG 类型，无法识别时回退为 EFFLUX。"""
+    """按 subject 标识推断 MRG 类型，无法识别时返回 OTHER。"""
+    parts = subject_id.split("|")
+    if parts:
+        token = parts[0].strip().upper()
+        for member in MRGType:
+            if token in (member.value.upper(), member.name.upper()):
+                return member
     normalized = subject_id.upper()
     for member in MRGType:
+        if member is MRGType.OTHER:
+            continue
         if member.value.upper() in normalized or member.name.upper() in normalized:
             return member
-    return MRGType.EFFLUX
+    return MRGType.OTHER
 
 
 def _hits_from_rows(
     contigs: List[LocalContig],
     rows: List[AlignmentRow],
+    *,
+    translated: bool = False,
 ) -> List[MRGHit]:
     """把比对行转换为 MRGHit 列表。"""
     lengths = {contig.contig_id: max(1, len(contig.seq)) for contig in contigs}
@@ -208,6 +219,9 @@ def _hits_from_rows(
         start, end = sorted((row.query_start, row.query_end))
         identity = row.identity / 100.0 if row.identity > 1.0 else row.identity
         query_length = lengths.get(row.query_id, max(1, end - start + 1))
+        reverse = (
+            row.query_start > row.query_end if translated else row.subject_start > row.subject_end
+        )
         hits.append(
             MRGHit(
                 contig_id=row.query_id,
@@ -215,7 +229,7 @@ def _hits_from_rows(
                 mrg_name=row.subject_id.split("|")[-1] or row.subject_id,
                 start=start,
                 end=end,
-                strand="-" if row.subject_start > row.subject_end else "+",
+                strand="-" if reverse else "+",
                 identity=float(identity),
                 coverage=min(1.0, (end - start + 1) / query_length),
             )
@@ -266,34 +280,53 @@ def search_mrg_panel(
     journal_path: str | Path | None = None,
     step: str = "search",
     blastn: str | Path | None = None,
+    blastx: str | Path | None = None,
+    mrg_mode: str = "blastn",
 ) -> List[MRGHit]:
-    """调用 blastn 检索 MRG 面板并返回 MRGHit。
+    """按 mrg_mode 调用 blastn 或 blastx 检索 MRG 面板。
 
     兼容旧调用 ``search_mrg_panel(contig, rows)``：传入 LocalContig 与
     AlignmentRow 列表时不执行命令，只做对象转换。
     """
+    if mrg_mode not in ("blastn", "blastx"):
+        raise ValueError(f"不支持的 mrg_mode：{mrg_mode!r}")
+    translated = mrg_mode == "blastx"
     if isinstance(query, LocalContig):
         if not isinstance(database, list):
             raise TypeError("LocalContig 调用需同时提供 list[AlignmentRow]")
-        return _hits_from_rows([query], database)
+        return _hits_from_rows([query], database, translated=translated)
     if database is None or isinstance(database, list):
         raise TypeError("路径调用需提供数据库路径")
     effective_runner = runner or BlastRunner(
         blastn=Path(blastn) if blastn is not None else None,
+        blastx=Path(blastx) if blastx is not None else None,
         threads=threads,
     )
     contigs = _load_query_contigs(query)
-    rows = run_blastn(
-        effective_runner,
-        Path(query),
-        Path(database),
-        Path(output) if output is not None else None,
-        threads=threads,
-        evalue=evalue,
-        journal_path=str(journal_path) if journal_path is not None else None,
-        step=step,
-    )
-    return _hits_from_rows(contigs, rows)
+    destination = Path(output) if output is not None else None
+    common = {
+        "threads": threads,
+        "evalue": evalue,
+        "journal_path": str(journal_path) if journal_path is not None else None,
+        "step": step,
+    }
+    if translated:
+        rows = run_blastx(
+            effective_runner,
+            Path(query),
+            Path(database),
+            destination,
+            **common,
+        )
+    else:
+        rows = run_blastn(
+            effective_runner,
+            Path(query),
+            Path(database),
+            destination,
+            **common,
+        )
+    return _hits_from_rows(contigs, rows, translated=translated)
 
 
 def write_mrg_table(path: Path, segments: list[MrgSegment]) -> None:

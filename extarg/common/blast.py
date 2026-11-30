@@ -70,6 +70,7 @@ class BlastRunner:
     """比对工具配置。"""
 
     blastn: Path | None = None
+    blastx: Path | None = None
     makeblastdb: Path | None = None
     threads: int = 1
 
@@ -271,14 +272,23 @@ def _format_command_error(command: list[str], error: Exception) -> str:
     return f"{' '.join(command)}：{error}"
 
 
-def _database_files(prefix: Path) -> tuple[Path, ...]:
-    """返回核苷酸库可能的文件路径。"""
-    return tuple(Path(f"{prefix}{suffix}") for suffix in (".nin", ".ndb", ".not", ".nto", ".njs"))
+def _database_files(prefix: Path, dbtype: str = "nucl") -> tuple[Path, ...]:
+    """返回指定类型数据库索引的可能路径。"""
+    suffixes = {
+        "nucl": (".nin", ".ndb", ".not", ".nto", ".njs"),
+        "prot": (".phr", ".pin", ".psq", ".pjs", ".pog"),
+    }
+    if dbtype not in suffixes:
+        raise ValueError(f"不支持的 dbtype：{dbtype!r}")
+    return tuple(Path(f"{prefix}{suffix}") for suffix in suffixes[dbtype])
 
 
-def _has_valid_database(prefix: Path) -> bool:
-    """检查数据库索引是否已存在且非空。"""
-    return any(path.is_file() and path.stat().st_size > 0 for path in _database_files(prefix))
+def _has_valid_database(prefix: Path, dbtype: str = "nucl") -> bool:
+    """检查指定类型数据库索引是否已存在且非空。"""
+    return any(
+        path.is_file() and path.stat().st_size > 0
+        for path in _database_files(prefix, dbtype)
+    )
 
 
 def run_makeblastdb(
@@ -287,6 +297,7 @@ def run_makeblastdb(
     output: Path,
     *,
     program: str | Path | None = None,
+    dbtype: str = "nucl",
     threads: int | None = None,
     evalue: float | None = None,
     journal_path: str | Path | None = None,
@@ -294,23 +305,25 @@ def run_makeblastdb(
     force: bool = False,
     timeout: int = 3600,
 ) -> Path:
-    """调用 makeblastdb 建立核苷酸库；已存在有效库且未强制时跳过。
+    """调用 makeblastdb 建立指定类型数据库；已存在有效库且未强制时跳过。
 
     ``evalue`` 对 makeblastdb 无意义，仅为统一外部命令接口而保留。
     """
-    _ = evalue
+    _ = threads, evalue
+    if dbtype not in ("nucl", "prot"):
+        raise ValueError(f"不支持的 dbtype：{dbtype!r}")
     prefix = Path(output)
     if prefix.is_dir():
         prefix = prefix / "ref"
     prefix.parent.mkdir(parents=True, exist_ok=True)
-    if _has_valid_database(prefix) and not force:
+    if _has_valid_database(prefix, dbtype) and not force:
         return prefix
 
     executable = str(program or runner.makeblastdb or "makeblastdb")
     command = [
         executable,
         "-dbtype",
-        "nucl",
+        dbtype,
         "-in",
         str(Path(fasta)),
         "-out",
@@ -358,6 +371,94 @@ def run_blastn(
     if output is None:
         temporary = tempfile.NamedTemporaryFile(
             mode="w+", suffix=".tsv", prefix="extarg_blast_", delete=False
+        )
+        destination = Path(temporary.name)
+        temporary.close()
+    else:
+        destination = Path(output)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+
+    command = [
+        executable,
+        "-query",
+        str(Path(query)),
+        "-db",
+        str(Path(database)),
+        "-outfmt",
+        "6",
+        "-out",
+        str(destination),
+        "-evalue",
+        str(evalue),
+        "-num_threads",
+        str(effective_threads),
+    ]
+    try:
+        _run_command(command, timeout=timeout)
+    except FileNotFoundError as exc:
+        detail = _format_command_error(command, exc)
+        _log_blast_failure(journal_path, step, detail)
+        if temporary is not None:
+            destination.unlink(missing_ok=True)
+        raise BlastProgramNotFoundError(f"未找到可执行文件：{executable}") from exc
+    except subprocess.CalledProcessError as exc:
+        stderr = (exc.stderr or "").strip()
+        detail = _format_command_error(command, exc) + (f"；stderr={stderr}" if stderr else "")
+        _log_blast_failure(journal_path, step, detail)
+        if temporary is not None:
+            destination.unlink(missing_ok=True)
+        raise BlastCommandFailedError(detail) from exc
+    except subprocess.TimeoutExpired as exc:
+        detail = _format_command_error(command, exc)
+        _log_blast_failure(journal_path, step, detail)
+        if temporary is not None:
+            destination.unlink(missing_ok=True)
+        raise BlastTimeoutError(detail) from exc
+
+    rows = [
+        AlignmentRow(
+            query_id=hit.query_id,
+            subject_id=hit.subject_id,
+            identity=hit.pident,
+            alignment_length=hit.align_length,
+            query_start=hit.q_start,
+            query_end=hit.q_end,
+            subject_start=hit.s_start,
+            subject_end=hit.s_end,
+            evalue=hit.evalue,
+            bitscore=hit.bitscore,
+        )
+        for hit in parse_tabular(str(destination))
+    ]
+    if temporary is not None:
+        destination.unlink(missing_ok=True)
+    return rows
+
+
+def run_blastx(
+    runner: BlastRunner,
+    query: Path,
+    database: Path,
+    output: Path | None = None,
+    *,
+    program: str | Path | None = None,
+    threads: int | None = None,
+    evalue: float = 1e-5,
+    journal_path: str | Path | None = None,
+    step: str = "search",
+    timeout: int = 3600,
+) -> list[AlignmentRow]:
+    """调用 blastx 输出 tabular（-outfmt 6）结果并解析为 AlignmentRow。
+
+    未指定 ``output`` 时使用临时文件，解析完成后自动清理；不向原始序列
+    文件写入任何内容。
+    """
+    executable = str(program or runner.blastx or "blastx")
+    effective_threads = runner.threads if threads is None else threads
+    temporary = None
+    if output is None:
+        temporary = tempfile.NamedTemporaryFile(
+            mode="w+", suffix=".tsv", prefix="extarg_blastx_", delete=False
         )
         destination = Path(temporary.name)
         temporary.close()

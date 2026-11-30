@@ -6,7 +6,7 @@
 
 ## 1. 项目当前阶段
 
-- **当前阶段：P2 assemble 局部种子邻域组装链路已完成并接入 pipeline；资产面板构建骨架与 CARD 真实面板归一化已完成，后续按新指令推进**。
+- **当前阶段：P2 assemble 局部种子邻域组装链路已完成并接入 pipeline；资产面板构建骨架、CARD 真实面板归一化、BacMet2 蛋白 MRG 面板与 blastx 通路已完成，后续按新指令推进**。
 - 备注：probe/mine/assemble/search/evidence/score/report 已全链路接线；README、CLI 帮助、`EXTARG_SNAPSHOT.html` 与 `EXTARG_CHANGELOG.md` 均按当前阶段同步，端到端可从 build-db 跑到 report。
 - 历史记录：`domain.py` 闭环时为 evidence 6/7、201 passed；`domain.py` 状态仍见 §3 清单，`DomainCall` 语义差异仍见 §6.4。
 - 已完成清单追加：全链路产物契约表已定义并同步到 README 与 `EXTARG_SNAPSHOT.html`（见 §9）。
@@ -15,18 +15,18 @@
 - `seeds/` 进度：**6/6 全部闭环，已完成代码规范化，交付就绪**（`index.py`、`probe.py`、`filter.py`、`coverage.py`、`export.py`、`build.py`）。
 - `assemble/` 已闭环：模块文件为 4 个（`contigs.py`、`graph.py`、`pathex.py`、`walk.py`）；de Bruijn 建图/低覆盖 tip 修剪/bubble 合并与歧义保留、路径打分与选择、seed 双向延伸、邻域截断与 FASTA/JSON 质检写出均已接入 pipeline。
 - `evidence/` 进度：**7/7 全部闭环**（`arg.py`、`abundance.py`、`mge.py`、`mrg.py`、`taxonomy.py`、`domain.py`、`synteny.py` 均已交付就绪）。
-- 测试用例数（当前口径）：`python -m pytest -q` → **348 passed**（2026-11-30 资产面板与变更时间线完成后复测；早期 215/243/341 等口径见下方历史记录）。
+- 测试用例数（当前口径）：`python -m pytest -q` → **355 passed**（2026-11-30 BacMet2 蛋白面板与 MRG blastx 通路完成后复测；早期 215/243/341/348/350 等口径见下方历史记录）。
   - 分解：`test_journal.py` 4 + `test_fastx.py` 7 + `test_kmer.py` 10 + `test_sampling.py` 10 + `test_blast.py` 10 + `test_skeleton.py` 2 + `test_seeds_index.py` 7 + `test_probe.py` 10 + `test_filter.py` 10 + `test_coverage.py` 10 + `test_export.py` 10 + `test_build.py` 10 + `test_contigs.py` 10 + `test_graph.py` 10 + `test_pathex.py` 10 + `test_walk.py` 10 + `test_arg.py` 11 + `test_abundance.py` 10 + `test_mge.py` 10 + `test_mrg.py` 10 + `test_taxonomy.py` 10 + `test_domain.py` 10 + `test_synteny.py` 14 = 215（common 五模块 41，骨架 2，seeds 57，assemble 40，evidence 75）。
    - 备忘口径曾写“53 个新增测试”，已按实际收集结果修正；上方分解表仅覆盖早期 215 项，后续新增 `test_pipeline_dispatch.py`、`test_evidence_io.py`、`test_adapter.py`、`test_blast_commands.py`、`test_cli_evidence_status.py` 共 28 项，合计 243；恢复工作时以实际运行结果为准。
    - 本轮新增 `test_search_chain.py`、`test_cli_search.py` 共 27 项；search 阶段 `python -m pytest -q` → 270 passed（2026-11-28 复测）。
   - score 阶段新增 `test_score_attribution.py`、`test_score_cli.py` 共 13 项；`python -m pytest -q` → 283 passed（2026-11-28 复测，保留为 report 阶段基线）。
   - report 阶段新增 `test_report_render.py`、`test_cli_report.py` 共 10 项，并扩展 score 端到端测试；阶段基线 `python -m pytest -q` → **293 passed**（2026-11-28 复测，历史口径）。
 - 已完成清单：report/ 三类产物 `result.json` / `neighborhood.svg` / `report.html`，只格式化 score 产物，不新增判定逻辑；probe/mine 入口接线已完成，`pipeline` 可从 build-db 一键跑到 report。
-- 验收口径：保留历史 283 passed/49 桩、report 阶段 293 passed/44 桩、probe/mine 阶段 299 passed/45 模块/44 桩；call_arg_family 阶段 307 passed/45 模块/43 桩；score 标定阶段 320 passed/45 模块/37 桩；P1 后段 323 passed/45 模块/35 桩；P2 assemble 阶段 341 passed/45 模块/33 桩；资产基线阶段 348 passed/45 模块/33 桩。
+- 验收口径：保留历史 283 passed/49 桩、report 阶段 293 passed/44 桩、probe/mine 阶段 299 passed/45 模块/44 桩；call_arg_family 阶段 307 passed/45 模块/43 桩；score 标定阶段 320 passed/45 模块/37 桩；P1 后段 323 passed/45 模块/35 桩；P2 assemble 阶段 341 passed/45 模块/33 桩；资产基线阶段 348 passed/45 模块/33 桩；BacMet2 来源登记阶段 350 passed/45 模块/33 桩；BacMet2 blastx 阶段 355 passed/45 模块/33 桩。
 - 已完成记录：`evidence.arg.call_arg_family` 已落地并接入 score 出口；`attribution_result.tsv` 与 `result.json` 的 `arg_family` / `arg_allele` 给出真实判定，阈值与面板口径见 §16。
 - 已完成记录：`features.py` 特征提取、`model.py` PAVA isotonic 校准、`confidence.py` 三级分档与验证集接入均已落地，sklearn 为可选依赖，缺失时回退纯 Python 等距回归，无验证集时降级启发式。
 - 已完成记录：`classify_mobility` 与 `decide_replicon` 已落地为真实规则实现；`attribution_result.tsv` / `result.json` 已增加 `mobility_level`、`mobility_evidence`、`replicon_type`、`replicon_confidence`。
-- 已完成记录：`call_arg_family`、`mobility` / `replicon` 判定、置信度标定均已落地；P1 后段基线为 323 passed/45 模块/35 桩，当前以资产基线阶段 348 passed/45 模块/33 桩为准。
+- 已完成记录：`call_arg_family`、`mobility` / `replicon` 判定、置信度标定均已落地；P1 后段基线为 323 passed/45 模块/35 桩，当前以 BacMet2 blastx 阶段 355 passed/45 模块/33 桩为准。
 - 已完成记录：`graph.py` 建图与修图、`pathex.py` 路径打分与选择、`walk.py` seed 延伸与邻域提取、`contigs.py` 写出与质检均已实现，并经 pipeline 的 `mine → assemble → search` 接线。
 - 本轮备注：只补 assemble 局部组装链路与 pipeline 接线，不改画像、置信度标定、归属判定与 report 渲染；仅对召回 seed 位点做局部双向延伸，非全样本组装。
 - 保留语义与边界记录：`DomainCall`（分类域）vs `DomainHit`（蛋白保守结构域）；MRG 旧桩（金属抗性共选择）vs 新画像（辅助耐药基因）；`seeds.recruit` / `readchannel` / `panel` 与 evidence 旧接口桩按计划保留。
@@ -115,7 +115,7 @@
 
 ## 5. 文档说明
 
-本文件仅作状态备忘录，不包含任何代码实现。每完成一个模块后更新对应清单状态。逐轮改动与溯源记录见 `EXTARG_CHANGELOG.md`；静态分享快照见 `EXTARG_SNAPSHOT.html`。三者的分工见 `EXTARG_CHANGELOG.md` 顶部。
+本文件仅作状态备忘录，不包含任何代码实现。每完成一个模块后更新对应清单状态。有实质改动的溯源记录见 `EXTARG_CHANGELOG.md`；静态分享快照见 `EXTARG_SNAPSHOT.html`。三者的分工见 `EXTARG_CHANGELOG.md` 顶部。
 
 ## 6. 关键实现细节备忘（补充）
 
@@ -188,11 +188,12 @@
 - 若测试失败，先修复并复跑；总结中必须写最终通过结果，不要只写失败过程。
 - 收尾时清理 `__pycache__` 与 `.pytest_cache`，并在总结中可简要注明。
 
-### 7.4 变更时间线（每轮必须记录）
+### 7.4 变更时间线（有实质改动才记录）
 
-- **每一轮对话**（无论是否改动文件）都要在 `EXTARG_CHANGELOG.md` 顶部追加一条记录，采用倒序（最新在最前）。
-- 条目必须包含：日期、对话轮次、简短主题、目的、改动文件与核心改动点、验证结果、待办/边界、关联上下文。
-- 若本轮无文件改动，也要写“未改动任何代码/文档”，并给出核对结果；不得跳过。
+- 仅在发生**实质性改动或重要决策**时记录：代码/资产/文档改动、验收口径变化、用户确认的设计取舍或恢复核对结论。
+- 纯问答、状态确认、解释说明、无文件改动且无新结论的对话**不必**写入 `EXTARG_CHANGELOG.md`，避免流水账。
+- 需要记录时，在 `EXTARG_CHANGELOG.md` 顶部倒序追加（最新在最前）；条目必须包含日期、记录序号、简短主题、目的、改动文件与核心改动点、验证结果、待办/边界、关联上下文。
+- 对未记录的轮次，仍按 §7.2 在回复中说明“未改动任何代码/文档”及核对结果，但不追加 CHANGELOG。
 - 恢复会话时的文档一致性核对规则见 §4；发现不一致时先询问用户，不要自动改写三份文档。
 
 ## 9. 全链路产物契约清单（本轮定义）
@@ -351,18 +352,41 @@ run_dir/
 
 ## 20. 当前项目快照口径（2026-11-30）
 
-- `EXTARG_SNAPSHOT.html` 与本文同步：阶段为 P2 assemble 完成 + 资产面板基线；验证口径 348 passed / 45 模块 / 33 桩。
+- `EXTARG_SNAPSHOT.html` 与本文同步：阶段为 P2 assemble 完成 + 资产面板基线 + BacMet2 蛋白面板与 blastx 通路；验证口径 355 passed / 45 模块 / 33 桩。
 - 快照明确记录：局部 `contigs.fasta`、`assembly_report.json`、合并查询 `search_queries.fasta`；不写 `graph.gfa`，不做全局宏基因组组装。
-- 快照新增资产口径：7 个面板通过 `normalize` / `validate`，ARG 面板 6059 条；CARD 来源标为 `verified`，MGE/MRG/tax/domain 标为 `smoke-test`。
+- 快照新增资产口径：7 个面板通过 `normalize` / `validate`，ARG 面板 6059 条，MRG 面板 753 条；CARD 来源为 `verified`，BacMet2 EXP 为 `downloaded` 且已接入 MRG 蛋白面板，MRG 默认走 blastx；MGE/tax/domain 面板仍为 `smoke-test`。
 - 快照保留边界：seeds 旧接口、evidence 旧接口、sampling/blast 等历史桩不承诺清零；`--no-assemble` 回退原始 `queries.fasta`；`result.json` 通过 `score_fields` 复制 score 结论，不重新判定。
-- 每轮对话改动记录见 `EXTARG_CHANGELOG.md`；恢复会话时按 §4 核对一致性后再询问是否更新。
+- 有实质改动的记录见 `EXTARG_CHANGELOG.md`；恢复会话时按 §4 核对一致性后再询问是否更新。
 
 ## 21. 本轮备注（资产面板与变更时间线）
 
 - 本轮只改文档与资产构建脚本/测试，不改 EXTARG 核心算法、画像、归属判定与 report 渲染；不做全局组装，也不新增 `NotImplementedError`。
 - `assets/sources.json`：CARD 原始文件改为 `nucleotide_fasta_protein_homolog_model.fasta`；新增 `aro_index.tsv` 作为 ARO→家族主映射、`aro_categories_index.tsv` 作为交叉校验；新增 `arg_panel.tsv`；taxonomy 配置逗号分隔符；来源增加 `provenance_status`。
 - `scripts/build_assets.py`：实现 CARD homolog header 归一化（FASTA header token-safe，TSV 保留可读家族名）、TSV `key_fields`、可配置分隔符、manifest 来源去重与 provenance 状态输出。
-- `tests/test_asset_build.py`：新增 3 项测试；配合上一会话 4 项，资产构建测试共 6 项。
-- `EXTARG_CHANGELOG.md`：新建逐轮变更时间线；`EXTARG_CONTEXT.md` §4/§5/§7.4 写入恢复核对与每轮记录规则；`EXTARG_SNAPSHOT.html` 同步到 2026-11-30。
+- `tests/test_asset_build.py`：新增 3 项测试；配合上一会话 4 项，资产构建测试共 7 项（此前误记为 6 项）。
+- `EXTARG_CHANGELOG.md`：新建变更时间线；`EXTARG_CONTEXT.md` §4/§5/§7.4 写入恢复核对与记录规则（后续缩窄为仅实质改动记录）；`EXTARG_SNAPSHOT.html` 同步到 2026-11-30。
 - 验收：`python -m pytest -q` → **348 passed**；45 个模块导入通过；`raise NotImplementedError` 仍为 33；`normalize` / `validate` 通过 7 个面板；真实 `build-db` 与 `search` 冒烟成功。
 - 待办：MGE/MRG/tax/domain 的真实来源、版本、许可、引用待补；基准集 truth/validation_set 未构建；domain 仍走 blastn representative homology，不是 HMM；未提交 git。
+
+## 22. 本轮备注（BacMet2 原始来源登记）
+
+- 本轮不改 EXTARG 核心算法、画像、归属判定与 report 渲染；MRG 面板仍保持 smoke-test，只登记 BacMet2 原始文件 provenance 与哈希。
+- `assets/sources.json`：新增顶层 `sources`，登记 `BacMet2_EXP_database.fasta` 与 `BacMet2_EXP.753.mapping.txt`；SHA256 分别为 `e62756aafc1c653cdd1408fdbf558fd396ce1ef7ad99f2af50b0a6b67d00dd45` 与 `d7f18a9a2b9bb5ae12a906dd37bef43147158e8ec43ecbe300f2c6776f374f8e`，状态为 `downloaded`，`used_by` 为空。
+- `scripts/build_assets.py`：manifest 纳入顶层来源；配置 SHA256 与实际文件不一致时报错；输出 `access_date` 并合并重复来源的 `used_by`。
+- `tests/test_asset_build.py`：新增顶层来源入 manifest 与错误哈希拒绝两项测试；资产构建测试现为 9 项。
+- 数据核对：BacMet2 EXP 为 753 条记录、mapping 754 行；5 个 BAC ID 各对应两个不同 gene/accession，后续转换不能用 BAC ID 单独去重；FASTA 为蛋白序列，不能直接用于现有 blastn 核苷酸库。
+- 验收：`python -m pytest -q tests/test_asset_build.py` → 9 passed；`python scripts/build_assets.py --config assets/sources.json normalize` / `validate` → 7 个面板记录数不变；`python -m pytest -q` → **350 passed**。
+- 待办：MRG 真实面板需选择 nucleotide panel（如 MEGARes BacMet 子集）或切换到 blastx/DIAMOND 蛋白通路；BacMet/MGE/ISfinder 等来源的许可与再分发条款未确认；基准集 truth/validation_set 未构建；未提交 git。
+
+## 23. 本轮备注（BacMet2 蛋白面板与 MRG blastx）
+
+- 本轮不改核心算法、画像、归属判定与 report 渲染；新增 MRG 蛋白比对通路，保留 `--mrg-mode blastn` 旧路径，CLI/pipeline 默认改为 `blastx`。
+- `scripts/build_assets.py`：新增 `bacmet_exp` transform，按 `BAC ID + Accession` 连接 FASTA/mapping，显式生成 `mrg_type|BacMet2|name` header；未知机制写 `other`，不回退为 `efflux`；接受源数据已知别名 `opmD/nmpC→ompD/nmpC`、`copA→pcoA`，4 段无 gene header 以 mapping 为准。
+- `assets/sources.json`：MRG panel 改由 BacMet2 EXP 753 条蛋白序列生成，`mrg_type` 允许 `other`，两个原始来源 SHA256 继续校验，manifest 中 `used_by` 合并为 `mrg`。
+- `extarg/common/blast.py`：`BlastRunner` 新增 `blastx`；`makeblastdb` 支持 `dbtype=prot`；新增 `run_blastx`，outfmt 6 解析与 blastn 一致。
+- `extarg/evidence/mrg.py`：`MRGType` 新增 `OTHER`；`search_mrg_panel` 按 `mrg_mode` 选择 blastn/blastx；blastx 命中的 query 坐标已是 contig 核苷酸坐标，负链由 `query_start > query_end` 判定。
+- `extarg/cli.py` / `extarg/pipeline.py`：`build-db`、`search`、`run`、`pipeline` 支持 `--mrg-mode` 与 `--blastx`；MRG 专用参数不传给其他检索封装。
+- `tests/test_search_chain.py`：`_patch_searches` 同时替换 MRG 的 `run_blastn` 与 `run_blastx`，避免默认 blastx 下五类 hits 链路测试调用真实外部程序。
+- 类型分布（753 条）：`efflux` 246、`regulator` 128、`modifier` 97、`porin` 19、`other` 263；`other` 保留未明确机制的 BacMet 条目，避免错误机制归因。
+- 验证：`normalize` / `validate` 通过 7 个面板，MRG 753 条；`pytest tests/test_blast_commands.py tests/test_mrg.py tests/test_asset_build.py` → 29 passed；`python -m pytest -q` → **355 passed**；真实 `build-db --mrg-mode blastx` 生成 `mrg.phr/.pin/.psq`，`search --mrg-mode blastx` 空命中与阳性命中均写出合法 `mrg_hits.tsv`，阳性命中 `BAC0001_abeM_Q5FAM9` identity/coverage 均为 1.0。
+- 待办：BacMet 与 MGE/ISfinder 的许可及再分发条款未确认；MRG `other` 条目需人工审阅后再用于机制结论；truth/validation_set 未构建；未提交 git。
