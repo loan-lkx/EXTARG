@@ -1,13 +1,13 @@
 # EXTARG 长期记忆备忘录
 
-> 最后更新：2026-11-28  
+> 最后更新：2026-11-30  
 > 用途：opencode 会话不持久，恢复工作时先读本文件，再继续实现。  
 > 项目根目录：`D:\bioinfo\EXTARG`
 
 ## 1. 项目当前阶段
 
-- **当前阶段：P2 assemble 局部种子邻域组装链路已完成并接入 pipeline；后续按新指令推进**。
-- 备注：probe/mine/assemble/search/evidence/score/report 已全链路接线；README、CLI 帮助与 `EXTARG_SNAPSHOT.html` 均按当前阶段同步，端到端可从 build-db 跑到 report。
+- **当前阶段：P2 assemble 局部种子邻域组装链路已完成并接入 pipeline；资产面板构建骨架与 CARD 真实面板归一化已完成，后续按新指令推进**。
+- 备注：probe/mine/assemble/search/evidence/score/report 已全链路接线；README、CLI 帮助、`EXTARG_SNAPSHOT.html` 与 `EXTARG_CHANGELOG.md` 均按当前阶段同步，端到端可从 build-db 跑到 report。
 - 历史记录：`domain.py` 闭环时为 evidence 6/7、201 passed；`domain.py` 状态仍见 §3 清单，`DomainCall` 语义差异仍见 §6.4。
 - 已完成清单追加：全链路产物契约表已定义并同步到 README 与 `EXTARG_SNAPSHOT.html`（见 §9）。
 - 已完成清单追加：五类 hits.tsv 全量产出（arg/mge/mrg/tax/domain）。
@@ -15,18 +15,18 @@
 - `seeds/` 进度：**6/6 全部闭环，已完成代码规范化，交付就绪**（`index.py`、`probe.py`、`filter.py`、`coverage.py`、`export.py`、`build.py`）。
 - `assemble/` 已闭环：模块文件为 4 个（`contigs.py`、`graph.py`、`pathex.py`、`walk.py`）；de Bruijn 建图/低覆盖 tip 修剪/bubble 合并与歧义保留、路径打分与选择、seed 双向延伸、邻域截断与 FASTA/JSON 质检写出均已接入 pipeline。
 - `evidence/` 进度：**7/7 全部闭环**（`arg.py`、`abundance.py`、`mge.py`、`mrg.py`、`taxonomy.py`、`domain.py`、`synteny.py` 均已交付就绪）。
-- 测试用例数（当前口径）：`python -m pytest -q` → **341 passed**（2026-11-28 P2 assemble 完成后复测；早期 215/243 等口径见下方历史记录）。
+- 测试用例数（当前口径）：`python -m pytest -q` → **348 passed**（2026-11-30 资产面板与变更时间线完成后复测；早期 215/243/341 等口径见下方历史记录）。
   - 分解：`test_journal.py` 4 + `test_fastx.py` 7 + `test_kmer.py` 10 + `test_sampling.py` 10 + `test_blast.py` 10 + `test_skeleton.py` 2 + `test_seeds_index.py` 7 + `test_probe.py` 10 + `test_filter.py` 10 + `test_coverage.py` 10 + `test_export.py` 10 + `test_build.py` 10 + `test_contigs.py` 10 + `test_graph.py` 10 + `test_pathex.py` 10 + `test_walk.py` 10 + `test_arg.py` 11 + `test_abundance.py` 10 + `test_mge.py` 10 + `test_mrg.py` 10 + `test_taxonomy.py` 10 + `test_domain.py` 10 + `test_synteny.py` 14 = 215（common 五模块 41，骨架 2，seeds 57，assemble 40，evidence 75）。
    - 备忘口径曾写“53 个新增测试”，已按实际收集结果修正；上方分解表仅覆盖早期 215 项，后续新增 `test_pipeline_dispatch.py`、`test_evidence_io.py`、`test_adapter.py`、`test_blast_commands.py`、`test_cli_evidence_status.py` 共 28 项，合计 243；恢复工作时以实际运行结果为准。
    - 本轮新增 `test_search_chain.py`、`test_cli_search.py` 共 27 项；search 阶段 `python -m pytest -q` → 270 passed（2026-11-28 复测）。
   - score 阶段新增 `test_score_attribution.py`、`test_score_cli.py` 共 13 项；`python -m pytest -q` → 283 passed（2026-11-28 复测，保留为 report 阶段基线）。
   - report 阶段新增 `test_report_render.py`、`test_cli_report.py` 共 10 项，并扩展 score 端到端测试；阶段基线 `python -m pytest -q` → **293 passed**（2026-11-28 复测，历史口径）。
 - 已完成清单：report/ 三类产物 `result.json` / `neighborhood.svg` / `report.html`，只格式化 score 产物，不新增判定逻辑；probe/mine 入口接线已完成，`pipeline` 可从 build-db 一键跑到 report。
-- 验收口径：保留历史 283 passed/49 桩、report 阶段 293 passed/44 桩、probe/mine 阶段 299 passed/45 模块/44 桩；call_arg_family 阶段 307 passed/45 模块/43 桩；score 标定阶段 320 passed/45 模块/37 桩；P1 后段 323 passed/45 模块/35 桩；P2 assemble 阶段 341 passed/45 模块/33 桩。
+- 验收口径：保留历史 283 passed/49 桩、report 阶段 293 passed/44 桩、probe/mine 阶段 299 passed/45 模块/44 桩；call_arg_family 阶段 307 passed/45 模块/43 桩；score 标定阶段 320 passed/45 模块/37 桩；P1 后段 323 passed/45 模块/35 桩；P2 assemble 阶段 341 passed/45 模块/33 桩；资产基线阶段 348 passed/45 模块/33 桩。
 - 已完成记录：`evidence.arg.call_arg_family` 已落地并接入 score 出口；`attribution_result.tsv` 与 `result.json` 的 `arg_family` / `arg_allele` 给出真实判定，阈值与面板口径见 §16。
 - 已完成记录：`features.py` 特征提取、`model.py` PAVA isotonic 校准、`confidence.py` 三级分档与验证集接入均已落地，sklearn 为可选依赖，缺失时回退纯 Python 等距回归，无验证集时降级启发式。
 - 已完成记录：`classify_mobility` 与 `decide_replicon` 已落地为真实规则实现；`attribution_result.tsv` / `result.json` 已增加 `mobility_level`、`mobility_evidence`、`replicon_type`、`replicon_confidence`。
-- 已完成记录：`call_arg_family`、`mobility` / `replicon` 判定、置信度标定均已落地；P1 后段基线为 323 passed/45 模块/35 桩，当前以 P2 assemble 阶段 341 passed/45 模块/33 桩为准。
+- 已完成记录：`call_arg_family`、`mobility` / `replicon` 判定、置信度标定均已落地；P1 后段基线为 323 passed/45 模块/35 桩，当前以资产基线阶段 348 passed/45 模块/33 桩为准。
 - 已完成记录：`graph.py` 建图与修图、`pathex.py` 路径打分与选择、`walk.py` seed 延伸与邻域提取、`contigs.py` 写出与质检均已实现，并经 pipeline 的 `mine → assemble → search` 接线。
 - 本轮备注：只补 assemble 局部组装链路与 pipeline 接线，不改画像、置信度标定、归属判定与 report 渲染；仅对召回 seed 位点做局部双向延伸，非全样本组装。
 - 保留语义与边界记录：`DomainCall`（分类域）vs `DomainHit`（蛋白保守结构域）；MRG 旧桩（金属抗性共选择）vs 新画像（辅助耐药基因）；`seeds.recruit` / `readchannel` / `panel` 与 evidence 旧接口桩按计划保留。
@@ -102,13 +102,20 @@
 - [x] `render.py` — 输入校验、产物幂等与三类渲染入口
 - [x] `__init__.py` — 统一导出渲染入口
 
-## 4. 明天恢复工作的第一条指令
+## 4. 新对话恢复指令与一致性核对规则
 
 > “请先阅读 EXTARG_CONTEXT.md，确认当前进度。”
 
+收到该指令后必须按顺序执行：
+
+1. 读取 `EXTARG_CONTEXT.md`、`EXTARG_CHANGELOG.md` 与 `EXTARG_SNAPSHOT.html`。
+2. 核对真实项目状态：运行 `python -m pytest -q`，统计 `extarg` 模块数与 `raise NotImplementedError` 数量，并检查资产面板、产物契约和 git 状态是否与文档口径一致。
+3. 对比文档口径与真实结果；若发现不一致，先如实列出差异，**不要擅自更新** `EXTARG_CONTEXT.md` / `EXTARG_SNAPSHOT.html` / `EXTARG_CHANGELOG.md`，先询问用户是否需要更新。
+4. 只有用户明确确认后，才同步更新相关文档，并按 §7.2 输出改动总结。
+
 ## 5. 文档说明
 
-本文件仅作状态备忘录，不包含任何代码实现。每完成一个模块后更新对应清单状态。
+本文件仅作状态备忘录，不包含任何代码实现。每完成一个模块后更新对应清单状态。逐轮改动与溯源记录见 `EXTARG_CHANGELOG.md`；静态分享快照见 `EXTARG_SNAPSHOT.html`。三者的分工见 `EXTARG_CHANGELOG.md` 顶部。
 
 ## 6. 关键实现细节备忘（补充）
 
@@ -116,9 +123,9 @@
 
 - `pyproject.toml`：`requires-python = ">=3.10"`，依赖为 `numpy`、`scipy`、`networkx`、`pytest`（不含 `biopython`）。
 - 已执行过 `pip install -e .`；本地 Python 3.10.7。
-- 最后一次完整验证：`python -m pytest -q` → `293 passed`（2026-11-28，report 阶段收尾）。
+- 最后一次完整验证：`python -m pytest -q` → `348 passed`（2026-11-30，资产面板与变更时间线收尾）。
 - 每次收尾清理 `__pycache__` 与 `.pytest_cache`。
-- 当前目录不是 git 仓库；不要假设可 commit。
+- 当前目录是 git 仓库；用户未明确要求时不要 commit。
 
 ### 6.2 已完成模块行为要点
 
@@ -180,6 +187,13 @@
 - “改动结束”只有在完成第 2 节验收标准后才成立：新增用例通过 + 旧用例不回归失败。
 - 若测试失败，先修复并复跑；总结中必须写最终通过结果，不要只写失败过程。
 - 收尾时清理 `__pycache__` 与 `.pytest_cache`，并在总结中可简要注明。
+
+### 7.4 变更时间线（每轮必须记录）
+
+- **每一轮对话**（无论是否改动文件）都要在 `EXTARG_CHANGELOG.md` 顶部追加一条记录，采用倒序（最新在最前）。
+- 条目必须包含：日期、对话轮次、简短主题、目的、改动文件与核心改动点、验证结果、待办/边界、关联上下文。
+- 若本轮无文件改动，也要写“未改动任何代码/文档”，并给出核对结果；不得跳过。
+- 恢复会话时的文档一致性核对规则见 §4；发现不一致时先询问用户，不要自动改写三份文档。
 
 ## 9. 全链路产物契约清单（本轮定义）
 
@@ -335,8 +349,20 @@ run_dir/
 - CLI / README：`pipeline` / `run` 新增 `--no-assemble`（默认开启），`assemble` 子命令支持 `--kmer-size` / `--min-coverage` / `--neighborhood-size`；术语 EXTARG / `extarg`，明确局部邻域组装。
 - 验收记录：新增 `tests/test_assemble_pipeline.py` 并扩展 graph/pathex/walk/contigs/pipeline 测试；`python -m pytest -q` → **341 passed**；45 个模块（含 `extarg` 根包）导入通过；`raise NotImplementedError` 当前为 33，assemble 四模块已无桩；`assemble --help` / `run --help` 已核对；缓存清理后复测同数。
 
-## 20. 当前项目快照口径（2026-11-28）
+## 20. 当前项目快照口径（2026-11-30）
 
-- `EXTARG_SNAPSHOT.html` 与本文同步：阶段为 P2 assemble 完成、pipeline 全链路接线完成；验证口径 341 passed / 45 模块 / 33 桩。
+- `EXTARG_SNAPSHOT.html` 与本文同步：阶段为 P2 assemble 完成 + 资产面板基线；验证口径 348 passed / 45 模块 / 33 桩。
 - 快照明确记录：局部 `contigs.fasta`、`assembly_report.json`、合并查询 `search_queries.fasta`；不写 `graph.gfa`，不做全局宏基因组组装。
+- 快照新增资产口径：7 个面板通过 `normalize` / `validate`，ARG 面板 6059 条；CARD 来源标为 `verified`，MGE/MRG/tax/domain 标为 `smoke-test`。
 - 快照保留边界：seeds 旧接口、evidence 旧接口、sampling/blast 等历史桩不承诺清零；`--no-assemble` 回退原始 `queries.fasta`；`result.json` 通过 `score_fields` 复制 score 结论，不重新判定。
+- 每轮对话改动记录见 `EXTARG_CHANGELOG.md`；恢复会话时按 §4 核对一致性后再询问是否更新。
+
+## 21. 本轮备注（资产面板与变更时间线）
+
+- 本轮只改文档与资产构建脚本/测试，不改 EXTARG 核心算法、画像、归属判定与 report 渲染；不做全局组装，也不新增 `NotImplementedError`。
+- `assets/sources.json`：CARD 原始文件改为 `nucleotide_fasta_protein_homolog_model.fasta`；新增 `aro_index.tsv` 作为 ARO→家族主映射、`aro_categories_index.tsv` 作为交叉校验；新增 `arg_panel.tsv`；taxonomy 配置逗号分隔符；来源增加 `provenance_status`。
+- `scripts/build_assets.py`：实现 CARD homolog header 归一化（FASTA header token-safe，TSV 保留可读家族名）、TSV `key_fields`、可配置分隔符、manifest 来源去重与 provenance 状态输出。
+- `tests/test_asset_build.py`：新增 3 项测试；配合上一会话 4 项，资产构建测试共 6 项。
+- `EXTARG_CHANGELOG.md`：新建逐轮变更时间线；`EXTARG_CONTEXT.md` §4/§5/§7.4 写入恢复核对与每轮记录规则；`EXTARG_SNAPSHOT.html` 同步到 2026-11-30。
+- 验收：`python -m pytest -q` → **348 passed**；45 个模块导入通过；`raise NotImplementedError` 仍为 33；`normalize` / `validate` 通过 7 个面板；真实 `build-db` 与 `search` 冒烟成功。
+- 待办：MGE/MRG/tax/domain 的真实来源、版本、许可、引用待补；基准集 truth/validation_set 未构建；domain 仍走 blastn representative homology，不是 HMM；未提交 git。
