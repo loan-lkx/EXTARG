@@ -384,3 +384,87 @@ def test_bacmet_exp_transform_creates_protein_panel(tmp_path):
         ">porin|BacMet2|BAC0290_ompD/nmpC_P37592\nMKKM\n"
         ">regulator|BacMet2|BAC0744_cop-unnamed_F4ZBX1\nMKTR\n"
     ) == result
+
+
+def test_refseq16s_markers_transform_builds_tax_panels(tmp_path):
+    write_text(
+        tmp_path / "assets/raw/tax/refseq16s/archaea.16SrRNA.fna",
+        ">NR_000001.1 Test archaeon 16S\nACGTACGT\n",
+    )
+    write_text(
+        tmp_path / "assets/raw/tax/refseq16s/bacteria.16SrRNA.fna",
+        ">NR_000002.1 Test bacterium 16S\nTTTTAAAA\n",
+    )
+    gbff = (
+        "LOCUS       NR_000001               8 bp    rRNA    linear   ARC 01-JAN-2026\n"
+        "DEFINITION  Test archaeon 16S.\n"
+        "ACCESSION   NR_000001\n"
+        "VERSION     NR_000001.1\n"
+        "SOURCE      Test archaeon\n"
+        "  ORGANISM  Test archaeon\n"
+        "            Archaea; Euryarchaeota.\n"
+        "FEATURES             Location/Qualifiers\n"
+        "     source          1..8\n"
+        "                     /db_xref=\"taxon:1001\"\n"
+        "//\n"
+    )
+    gbff2 = (
+        "LOCUS       NR_000002               8 bp    rRNA    linear   BCT 01-JAN-2026\n"
+        "DEFINITION  Test bacterium 16S.\n"
+        "ACCESSION   NR_000002\n"
+        "VERSION     NR_000002.1\n"
+        "SOURCE      Test bacterium\n"
+        "  ORGANISM  Test bacterium\n"
+        "            Bacteria; Proteobacteria.\n"
+        "FEATURES             Location/Qualifiers\n"
+        "     source          1..8\n"
+        "                     /db_xref=\"taxon:2002\"\n"
+        "//\n"
+    )
+    write_text(tmp_path / "assets/raw/tax/refseq16s/archaea.16SrRNA.gbff", gbff)
+    write_text(tmp_path / "assets/raw/tax/refseq16s/bacteria.16SrRNA.gbff", gbff2)
+    write_text(
+        tmp_path / "assets/raw/tax/ncbi_taxdump/rankedlineage.dmp",
+        "1001\t|\tTest archaeon\t|\tTest archaeon\t|\tTest genus A\t|\t\t|\t\t|\t\t|\tEuryarchaeota\t|\t\t|\tArchaea\t|\n"
+        "2002\t|\tTest bacterium\t|\tTest bacterium\t|\tTest genus B\t|\t\t|\t\t|\t\t|\tProteobacteria\t|\t\t|\tBacteria\t|\n",
+    )
+    inputs = [
+        {"role": "fna", "path": "assets/raw/tax/refseq16s/archaea.16SrRNA.fna"},
+        {"role": "fna", "path": "assets/raw/tax/refseq16s/bacteria.16SrRNA.fna"},
+        {"role": "gbff", "path": "assets/raw/tax/refseq16s/archaea.16SrRNA.gbff"},
+        {"role": "gbff", "path": "assets/raw/tax/refseq16s/bacteria.16SrRNA.gbff"},
+        {"role": "rankedlineage", "path": "assets/raw/tax/ncbi_taxdump/rankedlineage.dmp"},
+    ]
+    config_path = make_config(
+        tmp_path,
+        [
+            panel(
+                "tax",
+                "fasta",
+                "tax_marker_panel.fasta",
+                ["accession", "species", "replicon"],
+                "",
+                allowed={"replicon": ["plasmid", "chromosome", "unspecified"]},
+                transform="refseq16s_markers",
+                inputs=inputs,
+            ),
+            panel(
+                "taxonomy_map",
+                "tsv",
+                "taxonomy.tsv",
+                ["accession", "species"],
+                "",
+                has_header=False,
+                transform="refseq16s_markers",
+                inputs=inputs,
+            ),
+        ],
+    )
+    assert build_assets.main(["--config", str(config_path), "normalize"]) == 0
+    assert build_assets.main(["--config", str(config_path), "validate"]) == 0
+    fasta = (tmp_path / "assets/panels/tax_marker_panel.fasta").read_text(encoding="utf-8")
+    assert ">NR_000001.1|Test_archaeon|chromosome\nACGTACGT\n" in fasta
+    assert ">NR_000002.1|Test_bacterium|chromosome\nTTTTAAAA\n" in fasta
+    tsv = (tmp_path / "assets/panels/taxonomy.tsv").read_text(encoding="utf-8")
+    assert "NR_000001.1\tTest archaeon\n" in tsv
+    assert "NR_000002.1\tTest bacterium\n" in tsv

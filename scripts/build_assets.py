@@ -193,6 +193,163 @@ def parse_bacmet_header(header: str) -> tuple[str, str, str, str]:
     return bacmet_id, gene, accession, description
 
 
+def load_rankedlineage(path: Path, taxids: set[str] | None = None) -> dict[str, dict[str, str]]:
+    """读取 rankedlineage.dmp，返回 taxid -> {name,species,genus,...}。"""
+    wanted = None if taxids is None else {str(t) for t in taxids}
+    result: dict[str, dict[str, str]] = {}
+    with Path(path).open("r", encoding="utf-8", errors="replace") as handle:
+        for raw in handle:
+            parts = [part.strip() for part in raw.rstrip("\n\r").split("|")]
+            if len(parts) < 10:
+                continue
+            taxid = parts[0]
+            if wanted is not None and taxid not in wanted:
+                continue
+            result[taxid] = {
+                "tax_id": taxid,
+                "tax_name": parts[1],
+                "species": parts[2],
+                "genus": parts[3],
+                "family": parts[4],
+                "order": parts[5],
+                "class": parts[6],
+                "phylum": parts[7],
+                "kingdom": parts[8],
+                "superkingdom": parts[9],
+            }
+            if wanted is not None and len(result) == len(wanted):
+                break
+    return result
+
+
+def iter_refseq16s_gbff(path: Path):
+    """从 RefSeq 16S GenBank flat file 提取 accession、organism、taxid。"""
+    accession = ""
+    version = ""
+    organism_parts: list[str] = []
+    in_organism = False
+    in_source = False
+    taxid = ""
+    with Path(path).open("r", encoding="utf-8", errors="replace") as handle:
+        for raw in handle:
+            line = raw.rstrip("\n\r")
+            if line.startswith("LOCUS "):
+                accession = ""
+                version = ""
+                organism_parts = []
+                in_organism = False
+                in_source = False
+                taxid = ""
+                continue
+            if line.startswith("ACCESSION "):
+                accession = line.split()[1].strip() if len(line.split()) > 1 else ""
+                continue
+            if line.startswith("VERSION "):
+                parts = line.split()
+                if len(parts) >= 2:
+                    version = parts[1].strip()
+                continue
+            if line.startswith("  ORGANISM  "):
+                in_organism = True
+                organism_parts = [line[12:].strip()]
+                continue
+            if in_organism:
+                if line.startswith("            "):
+                    stripped = line.strip()
+                    if stripped and not stripped.endswith("."):
+                        organism_parts.append(stripped)
+                    elif stripped:
+                        organism_parts.append(stripped.rstrip("."))
+                        in_organism = False
+                    else:
+                        in_organism = False
+                else:
+                    in_organism = False
+            if line.startswith("SOURCE "):
+                in_source = True
+                continue
+            if in_source and line.startswith("                     /db_xref=\"taxon:"):
+                taxid = line.split('"taxon:', 1)[1].split('"', 1)[0].strip()
+                continue
+            if line.startswith("//"):
+                acc = version or accession
+                organism = " ".join(part for part in organism_parts if part).strip()
+                organism = re.sub(r"\s+", " ", organism)
+                if acc and organism and taxid:
+                    yield {"accession": acc, "organism": organism, "taxid": taxid}
+                accession = ""
+                version = ""
+                organism_parts = []
+                in_organism = False
+                in_source = False
+                taxid = ""
+
+
+def refseq16s_records(
+    gbff_paths: list[Path],
+    rankedlineage_path: Path,
+) -> list[dict[str, str]]:
+    """从 RefSeq 16S gbff + rankedlineage 生成标准化记录。"""
+    entries: list[dict[str, str]] = []
+    taxids: set[str] = set()
+    for path in gbff_paths:
+        for row in iter_refseq16s_gbff(path):
+            entries.append(row)
+            taxids.add(row["taxid"])
+    lineage = load_rankedlineage(rankedlineage_path, taxids=taxids)
+    missing = taxids - set(lineage)
+    if missing:
+        sample = ", ".join(sorted(missing)[:5])
+        raise ValueError(f"rankedlineage missing {len(missing)} taxids: {sample}")
+    records: list[dict[str, str]] = []
+    for row in entries:
+        info = lineage[row["taxid"]]
+        species = info.get("species") or info.get("tax_name") or row["organism"]
+        records.append(
+            {
+                "accession": row["accession"],
+                "species": species,
+                "replicon": "chromosome",
+                "taxid": row["taxid"],
+                "organism": row["organism"],
+            }
+        )
+    return records
+
+
+def refseq16s_marker_panel(
+    fna_paths: list[Path],
+    gbff_paths: list[Path],
+    rankedlineage_path: Path,
+) -> tuple[list[tuple[str, str]], list[list[str]]]:
+    """生成 tax marker FASTA 与 taxonomy map TSV。
+
+    FASTA 记录来自 RefSeq 16S fna，物种来自 gbff/taxon -> rankedlineage。
+    taxonomy.tsv 行格式：accession<TAB>species。
+    """
+    meta = refseq16s_records(gbff_paths, rankedlineage_path)
+    by_acc = {row["accession"]: row for row in meta}
+    seen: set[str] = set()
+    fasta: list[tuple[str, str]] = []
+    for path in fna_paths:
+        for header, sequence in iter_fasta(path):
+            accession = header.split()[0].strip()
+            row = by_acc.get(accession)
+            if row is None:
+                continue
+            if accession in seen:
+                raise ValueError(f"duplicate RefSeq16S accession: {accession}")
+            seen.add(accession)
+            safe_species = safe_header_field(row["species"], keep_spaces=False)
+            fasta.append((f"{accession}|{safe_species}|chromosome", sequence))
+    missing = sorted(set(by_acc) - seen)
+    if missing:
+        sample = ", ".join(missing[:5])
+        raise ValueError(f"RefSeq16S gbff accessions missing in fna: {sample}")
+    tsv = [[row["accession"], safe_header_field(row["species"], keep_spaces=True)] for row in meta]
+    return fasta, tsv
+
+
 def load_bacmet_mapping(path: Path) -> dict[tuple[str, str], dict[str, str]]:
     result: dict[tuple[str, str], dict[str, str]] = {}
     for row in read_named_tsv(path, ["BacMet_ID", "Gene_name", "Accession"]):
@@ -416,6 +573,37 @@ def normalize_panel(panel: dict, root: Path, out_dir: Path) -> dict:
             "record_count": len(canonical),
             "sources": [relative_path(path, root) for path in source_paths],
         }
+    if panel.get("transform") == "refseq16s_markers":
+        by_role: dict[str, list[Path]] = defaultdict(list)
+        for source in panel.get("inputs", []):
+            by_role[source.get("role", "primary")].append(resolve_path(root, source["path"]))
+        fna_paths = by_role.get("fna", [])
+        gbff_paths = by_role.get("gbff", [])
+        lineage_paths = by_role.get("rankedlineage", [])
+        if not fna_paths or not gbff_paths or len(lineage_paths) != 1:
+            raise ValueError("refseq16s_markers requires fna, gbff and one rankedlineage input")
+        fasta, tsv_rows = refseq16s_marker_panel(fna_paths, gbff_paths, lineage_paths[0])
+        if kind == "fasta":
+            canonical = canonical_fasta(fasta, fields, allowed)
+            write_text(target, render_fasta(canonical))
+            return {
+                "id": panel["id"],
+                "kind": kind,
+                "path": relative_path(target, root),
+                "record_count": len(canonical),
+                "sources": [relative_path(path, root) for path in source_paths],
+            }
+        if kind == "tsv":
+            canonical_rows = canonical_tsv(tsv_rows, fields, bool(panel.get("has_header", False)), panel.get("key_fields"))
+            write_text(target, render_tsv(canonical_rows))
+            return {
+                "id": panel["id"],
+                "kind": kind,
+                "path": relative_path(target, root),
+                "record_count": len(canonical_rows),
+                "sources": [relative_path(path, root) for path in source_paths],
+            }
+        raise ValueError("refseq16s_markers supports only fasta or tsv targets")
     if panel.get("transform") == "card_protein_homolog":
         by_role: dict[str, list[Path]] = defaultdict(list)
         for source in panel.get("inputs", []):

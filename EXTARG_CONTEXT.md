@@ -1,12 +1,12 @@
 # EXTARG 长期记忆备忘录
 
-> 最后更新：2026-11-30  
+> 最后更新：2026-12-01  
 > 用途：opencode 会话不持久，恢复工作时先读本文件，再继续实现。  
 > 项目根目录：`D:\bioinfo\EXTARG`
 
 ## 1. 项目当前阶段
 
-- **当前阶段：P2 assemble 局部种子邻域组装链路已完成并接入 pipeline；资产面板构建骨架、CARD 真实面板归一化、BacMet2 蛋白 MRG 面板与 blastx 通路已完成，后续按新指令推进**。
+- **当前阶段：P2 assemble 局部种子邻域组装链路已完成并接入 pipeline；资产面板构建骨架、CARD 真实面板归一化、BacMet2 蛋白 MRG 面板与 blastx 通路、NCBI RefSeq16S+taxdump 真实 tax 面板接入已完成，后续按新指令推进**。
 - 备注：probe/mine/assemble/search/evidence/score/report 已全链路接线；README、CLI 帮助、`EXTARG_SNAPSHOT.html` 与 `EXTARG_CHANGELOG.md` 均按当前阶段同步，端到端可从 build-db 跑到 report。
 - 历史记录：`domain.py` 闭环时为 evidence 6/7、201 passed；`domain.py` 状态仍见 §3 清单，`DomainCall` 语义差异仍见 §6.4。
 - 已完成清单追加：全链路产物契约表已定义并同步到 README 与 `EXTARG_SNAPSHOT.html`（见 §9）。
@@ -22,11 +22,11 @@
   - score 阶段新增 `test_score_attribution.py`、`test_score_cli.py` 共 13 项；`python -m pytest -q` → 283 passed（2026-11-28 复测，保留为 report 阶段基线）。
   - report 阶段新增 `test_report_render.py`、`test_cli_report.py` 共 10 项，并扩展 score 端到端测试；阶段基线 `python -m pytest -q` → **293 passed**（2026-11-28 复测，历史口径）。
 - 已完成清单：report/ 三类产物 `result.json` / `neighborhood.svg` / `report.html`，只格式化 score 产物，不新增判定逻辑；probe/mine 入口接线已完成，`pipeline` 可从 build-db 一键跑到 report。
-- 验收口径：保留历史 283 passed/49 桩、report 阶段 293 passed/44 桩、probe/mine 阶段 299 passed/45 模块/44 桩；call_arg_family 阶段 307 passed/45 模块/43 桩；score 标定阶段 320 passed/45 模块/37 桩；P1 后段 323 passed/45 模块/35 桩；P2 assemble 阶段 341 passed/45 模块/33 桩；资产基线阶段 348 passed/45 模块/33 桩；BacMet2 来源登记阶段 350 passed/45 模块/33 桩；BacMet2 blastx 阶段 355 passed/45 模块/33 桩。
+- 验收口径：保留历史 283 passed/49 桩、report 阶段 293 passed/44 桩、probe/mine 阶段 299 passed/45 模块/44 桩；call_arg_family 阶段 307 passed/45 模块/43 桩；score 标定阶段 320 passed/45 模块/37 桩；P1 后段 323 passed/45 模块/35 桩；P2 assemble 阶段 341 passed/45 模块/33 桩；资产基线阶段 348 passed/45 模块/33 桩；BacMet2 来源登记阶段 350 passed/45 模块/33 桩；BacMet2 blastx 阶段 355 passed/45 模块/33 桩（以上历史桩数沿用 `NotImplementedError` 子串口径；自 2026-12-01 起统一为真实 `raise NotImplementedError` 语句计数，当前为 27 处）。
 - 已完成记录：`evidence.arg.call_arg_family` 已落地并接入 score 出口；`attribution_result.tsv` 与 `result.json` 的 `arg_family` / `arg_allele` 给出真实判定，阈值与面板口径见 §16。
 - 已完成记录：`features.py` 特征提取、`model.py` PAVA isotonic 校准、`confidence.py` 三级分档与验证集接入均已落地，sklearn 为可选依赖，缺失时回退纯 Python 等距回归，无验证集时降级启发式。
 - 已完成记录：`classify_mobility` 与 `decide_replicon` 已落地为真实规则实现；`attribution_result.tsv` / `result.json` 已增加 `mobility_level`、`mobility_evidence`、`replicon_type`、`replicon_confidence`。
-- 已完成记录：`call_arg_family`、`mobility` / `replicon` 判定、置信度标定均已落地；P1 后段基线为 323 passed/45 模块/35 桩，当前以 BacMet2 blastx 阶段 355 passed/45 模块/33 桩为准。
+- 已完成记录：`call_arg_family`、`mobility` / `replicon` 判定、置信度标定均已落地；P1 后段基线为 323 passed/45 模块/35 桩，当前以 BacMet2 blastx 阶段 355 passed/45 模块/27 桩为准（桩数为真实 `raise NotImplementedError` 语句口径）。
 - 已完成记录：`graph.py` 建图与修图、`pathex.py` 路径打分与选择、`walk.py` seed 延伸与邻域提取、`contigs.py` 写出与质检均已实现，并经 pipeline 的 `mine → assemble → search` 接线。
 - 本轮备注：只补 assemble 局部组装链路与 pipeline 接线，不改画像、置信度标定、归属判定与 report 渲染；仅对召回 seed 位点做局部双向延伸，非全样本组装。
 - 保留语义与边界记录：`DomainCall`（分类域）vs `DomainHit`（蛋白保守结构域）；MRG 旧桩（金属抗性共选择）vs 新画像（辅助耐药基因）；`seeds.recruit` / `readchannel` / `panel` 与 evidence 旧接口桩按计划保留。
@@ -352,9 +352,9 @@ run_dir/
 
 ## 20. 当前项目快照口径（2026-11-30）
 
-- `EXTARG_SNAPSHOT.html` 与本文同步：阶段为 P2 assemble 完成 + 资产面板基线 + BacMet2 蛋白面板与 blastx 通路；验证口径 355 passed / 45 模块 / 33 桩。
+- `EXTARG_SNAPSHOT.html` 与本文同步：阶段为 P2 assemble 完成 + 资产面板基线 + BacMet2 蛋白面板与 blastx 通路；验证口径 355 passed / 45 模块 / 27 桩（真实 `raise NotImplementedError` 语句口径）。
 - 快照明确记录：局部 `contigs.fasta`、`assembly_report.json`、合并查询 `search_queries.fasta`；不写 `graph.gfa`，不做全局宏基因组组装。
-- 快照新增资产口径：7 个面板通过 `normalize` / `validate`，ARG 面板 6059 条，MRG 面板 753 条；CARD 来源为 `verified`，BacMet2 EXP 为 `downloaded` 且已接入 MRG 蛋白面板，MRG 默认走 blastx；MGE/tax/domain 面板仍为 `smoke-test`。
+- 快照新增资产口径：7 个面板通过 `normalize` / `validate`，ARG 面板 6059 条，MRG 面板 753 条，tax marker/taxonomy_map 由 RefSeq 16S（Archaea 1160 + Bacteria 26888）+ rankedlineage 生成共 28048 条；CARD 来源为 `verified`，BacMet2 EXP 与 NCBI tax 原始数据为 `downloaded` 且已接入对应面板；MGE/domain 面板仍为 `smoke-test`。
 - 快照保留边界：seeds 旧接口、evidence 旧接口、sampling/blast 等历史桩不承诺清零；`--no-assemble` 回退原始 `queries.fasta`；`result.json` 通过 `score_fields` 复制 score 结论，不重新判定。
 - 有实质改动的记录见 `EXTARG_CHANGELOG.md`；恢复会话时按 §4 核对一致性后再询问是否更新。
 
