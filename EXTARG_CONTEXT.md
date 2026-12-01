@@ -15,18 +15,18 @@
 - `seeds/` 进度：**6/6 全部闭环，已完成代码规范化，交付就绪**（`index.py`、`probe.py`、`filter.py`、`coverage.py`、`export.py`、`build.py`）。
 - `assemble/` 已闭环：模块文件为 4 个（`contigs.py`、`graph.py`、`pathex.py`、`walk.py`）；de Bruijn 建图/低覆盖 tip 修剪/bubble 合并与歧义保留、路径打分与选择、seed 双向延伸、邻域截断与 FASTA/JSON 质检写出均已接入 pipeline。
 - `evidence/` 进度：**7/7 全部闭环**（`arg.py`、`abundance.py`、`mge.py`、`mrg.py`、`taxonomy.py`、`domain.py`、`synteny.py` 均已交付就绪）。
-- 测试用例数（当前口径）：`python -m pytest -q` → **355 passed**（2026-11-30 BacMet2 蛋白面板与 MRG blastx 通路完成后复测；早期 215/243/341/348/350 等口径见下方历史记录）。
+- 测试用例数（当前口径）：`python -m pytest -q` → **358 passed**（2026-12-01 真实 MGE 面板接入后复测；早期 215/243/341/348/350/355/356 等口径见下方历史记录）。
   - 分解：`test_journal.py` 4 + `test_fastx.py` 7 + `test_kmer.py` 10 + `test_sampling.py` 10 + `test_blast.py` 10 + `test_skeleton.py` 2 + `test_seeds_index.py` 7 + `test_probe.py` 10 + `test_filter.py` 10 + `test_coverage.py` 10 + `test_export.py` 10 + `test_build.py` 10 + `test_contigs.py` 10 + `test_graph.py` 10 + `test_pathex.py` 10 + `test_walk.py` 10 + `test_arg.py` 11 + `test_abundance.py` 10 + `test_mge.py` 10 + `test_mrg.py` 10 + `test_taxonomy.py` 10 + `test_domain.py` 10 + `test_synteny.py` 14 = 215（common 五模块 41，骨架 2，seeds 57，assemble 40，evidence 75）。
    - 备忘口径曾写“53 个新增测试”，已按实际收集结果修正；上方分解表仅覆盖早期 215 项，后续新增 `test_pipeline_dispatch.py`、`test_evidence_io.py`、`test_adapter.py`、`test_blast_commands.py`、`test_cli_evidence_status.py` 共 28 项，合计 243；恢复工作时以实际运行结果为准。
    - 本轮新增 `test_search_chain.py`、`test_cli_search.py` 共 27 项；search 阶段 `python -m pytest -q` → 270 passed（2026-11-28 复测）。
   - score 阶段新增 `test_score_attribution.py`、`test_score_cli.py` 共 13 项；`python -m pytest -q` → 283 passed（2026-11-28 复测，保留为 report 阶段基线）。
   - report 阶段新增 `test_report_render.py`、`test_cli_report.py` 共 10 项，并扩展 score 端到端测试；阶段基线 `python -m pytest -q` → **293 passed**（2026-11-28 复测，历史口径）。
 - 已完成清单：report/ 三类产物 `result.json` / `neighborhood.svg` / `report.html`，只格式化 score 产物，不新增判定逻辑；probe/mine 入口接线已完成，`pipeline` 可从 build-db 一键跑到 report。
-- 验收口径：保留历史 283 passed/49 桩、report 阶段 293 passed/44 桩、probe/mine 阶段 299 passed/45 模块/44 桩；call_arg_family 阶段 307 passed/45 模块/43 桩；score 标定阶段 320 passed/45 模块/37 桩；P1 后段 323 passed/45 模块/35 桩；P2 assemble 阶段 341 passed/45 模块/33 桩；资产基线阶段 348 passed/45 模块/33 桩；BacMet2 来源登记阶段 350 passed/45 模块/33 桩；BacMet2 blastx 阶段 355 passed/45 模块/33 桩（以上历史桩数沿用 `NotImplementedError` 子串口径；自 2026-12-01 起统一为真实 `raise NotImplementedError` 语句计数，当前为 27 处）。
+- 验收口径：保留历史 283 passed/49 桩、report 阶段 293 passed/44 桩、probe/mine 阶段 299 passed/45 模块/44 桩；call_arg_family 阶段 307 passed/45 模块/43 桩；score 标定阶段 320 passed/45 模块/37 桩；P1 后段 323 passed/45 模块/35 桩；P2 assemble 阶段 341 passed/45 模块/33 桩；资产基线阶段 348 passed/45 模块/33 桩；BacMet2 来源登记阶段 350 passed/45 模块/33 桩；BacMet2 blastx 阶段 355 passed/45 模块/33 桩；真实 MGE 面板阶段 358 passed/45 模块/27 桩（历史桩数沿用 `NotImplementedError` 子串口径；自 2026-12-01 起统一为真实 `raise NotImplementedError` 语句计数）。
 - 已完成记录：`evidence.arg.call_arg_family` 已落地并接入 score 出口；`attribution_result.tsv` 与 `result.json` 的 `arg_family` / `arg_allele` 给出真实判定，阈值与面板口径见 §16。
 - 已完成记录：`features.py` 特征提取、`model.py` PAVA isotonic 校准、`confidence.py` 三级分档与验证集接入均已落地，sklearn 为可选依赖，缺失时回退纯 Python 等距回归，无验证集时降级启发式。
 - 已完成记录：`classify_mobility` 与 `decide_replicon` 已落地为真实规则实现；`attribution_result.tsv` / `result.json` 已增加 `mobility_level`、`mobility_evidence`、`replicon_type`、`replicon_confidence`。
-- 已完成记录：`call_arg_family`、`mobility` / `replicon` 判定、置信度标定均已落地；P1 后段基线为 323 passed/45 模块/35 桩，当前以 BacMet2 blastx 阶段 355 passed/45 模块/27 桩为准（桩数为真实 `raise NotImplementedError` 语句口径）。
+- 已完成记录：`call_arg_family`、`mobility` / `replicon` 判定、置信度标定均已落地；P1 后段基线为 323 passed/45 模块/35 桩，当前以真实 MGE 面板阶段 358 passed/45 模块/27 桩为准（桩数为真实 `raise NotImplementedError` 语句口径）。
 - 已完成记录：`graph.py` 建图与修图、`pathex.py` 路径打分与选择、`walk.py` seed 延伸与邻域提取、`contigs.py` 写出与质检均已实现，并经 pipeline 的 `mine → assemble → search` 接线。
 - 本轮备注：只补 assemble 局部组装链路与 pipeline 接线，不改画像、置信度标定、归属判定与 report 渲染；仅对召回 seed 位点做局部双向延伸，非全样本组装。
 - 保留语义与边界记录：`DomainCall`（分类域）vs `DomainHit`（蛋白保守结构域）；MRG 旧桩（金属抗性共选择）vs 新画像（辅助耐药基因）；`seeds.recruit` / `readchannel` / `panel` 与 evidence 旧接口桩按计划保留。
@@ -123,7 +123,7 @@
 
 - `pyproject.toml`：`requires-python = ">=3.10"`，依赖为 `numpy`、`scipy`、`networkx`、`pytest`（不含 `biopython`）。
 - 已执行过 `pip install -e .`；本地 Python 3.10.7。
-- 最后一次完整验证：`python -m pytest -q` → `348 passed`（2026-11-30，资产面板与变更时间线收尾）。
+- 最后一次完整验证：`python -m pytest -q` → `358 passed`（2026-12-01，真实 MGE 面板接入后复测；清理 `__pycache__`/`.pytest_cache`）。
 - 每次收尾清理 `__pycache__` 与 `.pytest_cache`。
 - 当前目录是 git 仓库；用户未明确要求时不要 commit。
 
@@ -352,7 +352,7 @@ run_dir/
 
 ## 20. 当前项目快照口径（2026-11-30）
 
-- `EXTARG_SNAPSHOT.html` 与本文同步：阶段为 P2 assemble 完成 + 资产面板基线 + BacMet2 蛋白面板与 blastx 通路；验证口径 355 passed / 45 模块 / 27 桩（真实 `raise NotImplementedError` 语句口径）。
+- `EXTARG_SNAPSHOT.html` 与本文同步：阶段为 P2 assemble 完成 + 资产面板基线 + BacMet2 蛋白面板与 blastx 通路；验证口径 356 passed / 45 模块 / 27 桩（真实 `raise NotImplementedError` 语句口径）。
 - 快照明确记录：局部 `contigs.fasta`、`assembly_report.json`、合并查询 `search_queries.fasta`；不写 `graph.gfa`，不做全局宏基因组组装。
 - 快照新增资产口径：7 个面板通过 `normalize` / `validate`，ARG 面板 6059 条，MRG 面板 753 条，tax marker/taxonomy_map 由 RefSeq 16S（Archaea 1160 + Bacteria 26888）+ rankedlineage 生成共 28048 条；CARD 来源为 `verified`，BacMet2 EXP 与 NCBI tax 原始数据为 `downloaded` 且已接入对应面板；MGE/domain 面板仍为 `smoke-test`。
 - 快照保留边界：seeds 旧接口、evidence 旧接口、sampling/blast 等历史桩不承诺清零；`--no-assemble` 回退原始 `queries.fasta`；`result.json` 通过 `score_fields` 复制 score 结论，不重新判定。
@@ -365,7 +365,7 @@ run_dir/
 - `scripts/build_assets.py`：实现 CARD homolog header 归一化（FASTA header token-safe，TSV 保留可读家族名）、TSV `key_fields`、可配置分隔符、manifest 来源去重与 provenance 状态输出。
 - `tests/test_asset_build.py`：新增 3 项测试；配合上一会话 4 项，资产构建测试共 7 项（此前误记为 6 项）。
 - `EXTARG_CHANGELOG.md`：新建变更时间线；`EXTARG_CONTEXT.md` §4/§5/§7.4 写入恢复核对与记录规则（后续缩窄为仅实质改动记录）；`EXTARG_SNAPSHOT.html` 同步到 2026-11-30。
-- 验收：`python -m pytest -q` → **348 passed**；45 个模块导入通过；`raise NotImplementedError` 仍为 33；`normalize` / `validate` 通过 7 个面板；真实 `build-db` 与 `search` 冒烟成功。
+- 验收：`python -m pytest -q` → **348 passed**（本轮资产骨架基线）；45 个模块导入通过；`raise NotImplementedError` 仍为 33（旧子串口径）；`normalize` / `validate` 通过 7 个面板；真实 `build-db` 与 `search` 冒烟成功。
 - 待办：MGE/MRG/tax/domain 的真实来源、版本、许可、引用待补；基准集 truth/validation_set 未构建；domain 仍走 blastn representative homology，不是 HMM；未提交 git。
 
 ## 22. 本轮备注（BacMet2 原始来源登记）

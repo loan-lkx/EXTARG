@@ -335,6 +335,95 @@ def test_manifest_rejects_source_sha256_mismatch(tmp_path, capsys):
     assert "sha256 mismatch" in capsys.readouterr().err
 
 
+def test_mge_tncentral_isfinder_transform_and_optional_source(tmp_path, capsys):
+    write_text(
+        tmp_path / "assets/raw/mge/tncentral.fa",
+        ">Tn1-ACC1\nACGT\n>IS100-ACC2\nTTTT\n>In2-ACC3\nAAAA\n>kappa_gamma-X1\nCCCC\n",
+    )
+    write_text(
+        tmp_path / "assets/raw/mge/tncentral_isfinder.fa",
+        ">Tn1-ACC1\nACGT\n>IS100-ACC2\nTTTT\n>In2-ACC3\nAAAA\n>kappa_gamma-X1\nCCCC\n>ISFinder_IS200\nGCGC\n",
+    )
+    base_inputs = [
+        {
+            "role": "primary",
+            "path": "assets/raw/mge/tncentral.fa",
+            "provenance_status": "downloaded",
+            "license": "CC BY 4.0",
+            "redistribution": "allowed",
+        },
+        {
+            "role": "optional_isfinder_composite",
+            "path": "assets/raw/mge/tncentral_isfinder.fa",
+            "provenance_status": "downloaded",
+            "license": "ISfinder restricted",
+            "redistribution": "prohibited",
+            "optional": True,
+        },
+    ]
+    config_path = make_config(
+        tmp_path,
+        [
+            panel(
+                "mge",
+                "fasta",
+                "mge_panel.fasta",
+                ["mge_type", "source", "name"],
+                "",
+                allowed={"mge_type": ["IS", "integrase", "transposase", "conjugation"]},
+                transform="mge_tncentral_isfinder",
+                inputs=base_inputs,
+            )
+        ],
+    )
+    assert build_assets.main(["--config", str(config_path), "normalize"]) == 0
+    assert build_assets.main(["--config", str(config_path), "validate"]) == 0
+    fasta = (tmp_path / "assets/panels/mge_panel.fasta").read_text(encoding="utf-8")
+    assert ">IS|ISfinder|ISFinder_IS200\nGCGC\n" in fasta
+    assert ">IS|TnCentral|IS100-ACC2\nTTTT\n" in fasta
+    assert ">conjugation|TnCentral|kappa_gamma-X1\nCCCC\n" in fasta
+    assert ">integrase|TnCentral|In2-ACC3\nAAAA\n" in fasta
+    assert ">transposase|TnCentral|Tn1-ACC1\nACGT\n" in fasta
+    manifest = json.loads((tmp_path / "assets/manifest.json").read_text(encoding="utf-8"))
+    mge = manifest["panels"][0]
+    assert mge["record_count"] == 5
+    assert mge["redistribution"] == "prohibited"
+
+    (tmp_path / "assets/raw/mge/tncentral_isfinder.fa").unlink()
+    assert build_assets.main(["--config", str(config_path), "normalize"]) == 0
+    assert build_assets.main(["--config", str(config_path), "validate"]) == 0
+    fasta2 = (tmp_path / "assets/panels/mge_panel.fasta").read_text(encoding="utf-8")
+    assert "ISFinder" not in fasta2
+    manifest2 = json.loads((tmp_path / "assets/manifest.json").read_text(encoding="utf-8"))
+    assert manifest2["panels"][0]["record_count"] == 4
+    assert manifest2["panels"][0].get("redistribution") == "allowed"
+
+
+def test_mge_transform_skips_non_acgtn_and_rejects_unknown(tmp_path, capsys):
+    write_text(
+        tmp_path / "assets/raw/mge/tncentral.fa",
+        ">TnGood\nACGT\n>TnBad\nACGT>BAD\n>mystery_element\nACGT\n",
+    )
+    config_path = make_config(
+        tmp_path,
+        [
+            panel(
+                "mge",
+                "fasta",
+                "mge_panel.fasta",
+                ["mge_type", "source", "name"],
+                "assets/raw/mge/tncentral.fa",
+                allowed={"mge_type": ["IS", "integrase", "transposase", "conjugation"]},
+                transform="mge_tncentral_isfinder",
+            )
+        ],
+    )
+    assert build_assets.main(["--config", str(config_path), "normalize"]) == 1
+    err = capsys.readouterr().err
+    assert "skipping MGE record 'TnBad'" in err
+    assert "cannot infer MGE type" in err
+
+
 def test_bacmet_exp_transform_creates_protein_panel(tmp_path):
     write_text(
         tmp_path / "assets/raw/bacmet/sequences.fasta",

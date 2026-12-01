@@ -362,6 +362,52 @@ def load_bacmet_mapping(path: Path) -> dict[tuple[str, str], dict[str, str]]:
     return result
 
 
+MGE_TYPE_ORDER = ("IS", "integrase", "transposase", "conjugation")
+
+
+def infer_mge_type(name: str) -> str:
+    token = name.strip().split()[0]
+    low = token.lower()
+    if low.startswith("in_tn") or low.startswith("in"):
+        return "integrase"
+    if low.startswith("isfinder_is") or re.match(r"^is[a-z0-9]", low):
+        if low.startswith("iscr"):
+            return "transposase"
+        return "IS"
+    if low.startswith("tn") or "transpos" in low:
+        return "transposase"
+    if low.startswith("kappa") or "ice" in low or "ime" in low or "conj" in low or re.search(r"(^|[_\-.])tra([_\-.]|$)", low):
+        return "conjugation"
+    raise ValueError(f"cannot infer MGE type for '{name}'")
+
+
+def infer_mge_source(name: str) -> str:
+    return "ISfinder" if name.strip().lower().startswith("isfinder_") else "TnCentral"
+
+
+def mge_records_to_fasta(records: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    result: list[tuple[str, str]] = []
+    seen: dict[str, str] = {}
+    for header, sequence in records:
+        raw_name = header.strip().split()[0]
+        mge_type = infer_mge_type(raw_name)
+        source = infer_mge_source(raw_name)
+        name = safe_header_field(raw_name, keep_spaces=False)
+        seq = "".join(sequence.split()).upper()
+        if not seq:
+            raise ValueError(f"MGE record '{raw_name}' has empty sequence")
+        if any(ch not in "ACGTN" for ch in seq):
+            print(f"warning: skipping MGE record '{raw_name}' with non-ACGTN characters", file=sys.stderr)
+            continue
+        if name in seen and seen[name] != seq:
+            raise ValueError(f"duplicate MGE record name with conflicting sequence: {name}")
+        if name in seen:
+            continue
+        seen[name] = seq
+        result.append((f"{mge_type}|{source}|{name}", seq))
+    return result
+
+
 def infer_bacmet_mrg_type(gene: str, description: str) -> str:
     text = f"{description} {gene}".upper()
     gene_upper = gene.upper()
@@ -424,7 +470,6 @@ def infer_bacmet_mrg_type(gene: str, description: str) -> str:
     if gene_upper.endswith(("R", "S")):
         return "regulator"
     return "other"
-
 
 def bacmet_records_to_fasta(
     records: list[tuple[str, str]],
@@ -545,10 +590,27 @@ def normalize_panel(panel: dict, root: Path, out_dir: Path) -> dict:
     for source in panel.get("inputs", []):
         path = resolve_path(root, source["path"])
         if not path.is_file():
+            if source.get("optional"):
+                continue
             raise FileNotFoundError(f"missing raw asset: {path}")
         source_paths.append(path)
     target = out_dir / panel["target"]
     target.parent.mkdir(parents=True, exist_ok=True)
+    if panel.get("transform") == "mge_tncentral_isfinder":
+        if kind != "fasta":
+            raise ValueError("mge_tncentral_isfinder supports only fasta targets")
+        records: list[tuple[str, str]] = []
+        for path in source_paths:
+            records.extend(iter_fasta(path))
+        canonical = canonical_fasta(mge_records_to_fasta(records), fields, allowed)
+        write_text(target, render_fasta(canonical))
+        return {
+            "id": panel["id"],
+            "kind": kind,
+            "path": relative_path(target, root),
+            "record_count": len(canonical),
+            "sources": [relative_path(path, root) for path in source_paths],
+        }
     if panel.get("transform") == "bacmet_exp":
         by_role: dict[str, list[Path]] = defaultdict(list)
         for source in panel.get("inputs", []):
@@ -704,7 +766,10 @@ def build_sources_report(config: dict, root: Path) -> list[dict]:
         path = resolve_path(root, source["path"])
         used_by = list(source.get("used_by", []))
         if not used_by and panel_id is not None and "used_by" not in source:
-            used_by = [panel_id]
+            if source.get("optional"):
+                used_by = [panel_id] if path.is_file() else []
+            else:
+                used_by = [panel_id]
         entry = {
             "panel_id": panel_id,
             "role": source.get("role", "primary"),
@@ -721,6 +786,10 @@ def build_sources_report(config: dict, root: Path) -> list[dict]:
             "used_by": used_by,
         }
         key = (entry["path"], entry["role"])
+        if "redistribution" in source:
+            entry["redistribution"] = source.get("redistribution")
+        if "notes" in source:
+            entry["notes"] = source.get("notes")
         if path.is_file():
             actual = sha256_file(path)
             expected = source.get("sha256")
@@ -728,7 +797,7 @@ def build_sources_report(config: dict, root: Path) -> list[dict]:
                 raise ValueError(f"sha256 mismatch for {entry['path']}: expected {expected.lower()}, got {actual}")
             entry["sha256"] = actual
             entry["byte_size"] = path.stat().st_size
-        elif source.get("sha256"):
+        elif source.get("sha256") and not source.get("optional"):
             raise FileNotFoundError(f"source with configured sha256 is missing: {entry['path']}")
         if key in seen:
             for panel in entry["used_by"]:
@@ -747,11 +816,23 @@ def build_sources_report(config: dict, root: Path) -> list[dict]:
 
 
 def write_manifest(config: dict, root: Path, out_dir: Path, manifest_path: Path, panels: list[dict]) -> None:
+    sources = build_sources_report(config, root)
+    src_by_panel: dict[str, list[dict]] = {}
+    for src in sources:
+        for pid in src.get("used_by", []):
+            src_by_panel.setdefault(pid, []).append(src)
+    for panel in panels:
+        used = src_by_panel.get(panel.get("id"), [])
+        if any(s.get("redistribution") == "prohibited" for s in used):
+            panel["redistribution"] = "prohibited"
+            panel["notes"] = panel.get("notes") or "Contains restricted sources; do not redistribute derived panel."
+        elif any(s.get("redistribution") == "allowed" for s in used):
+            panel.setdefault("redistribution", "allowed")
     manifest = {
         "schema_version": 1,
         "release": config.get("release", "extarg-assets-v1.0"),
         "panels": panels,
-        "sources": build_sources_report(config, root),
+        "sources": sources,
         "deprecated": config.get("deprecated", []),
     }
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
