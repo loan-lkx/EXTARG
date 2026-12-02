@@ -125,6 +125,13 @@ def test_build_reference_db_is_idempotent(
     assert called[0]["output"] == prefix
 
 
+def test_build_db_inputs_ignore_domain_mode(tmp_path: Path) -> None:
+    """domain_mode 是模式开关，不应单独触发 run 的 build-db。"""
+    assert pipeline._has_build_db_inputs({"domain_mode": "hmm"}) is False
+    assert pipeline._has_build_db_inputs({"domain_hmm": tmp_path / "Pfam-A.hmm"}) is True
+    assert pipeline._has_build_db_inputs({"domain_marker_fasta": tmp_path / "markers.fa"}) is True
+
+
 def test_run_workflow_respects_journal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

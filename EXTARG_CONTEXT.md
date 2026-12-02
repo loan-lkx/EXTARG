@@ -1,12 +1,12 @@
 # EXTARG 长期记忆备忘录
 
-> 最后更新：2026-12-01  
+> 最后更新：2026-12-02
 > 用途：opencode 会话不持久，恢复工作时先读本文件，再继续实现。  
 > 项目根目录：`D:\bioinfo\EXTARG`
 
 ## 1. 项目当前阶段
 
-- **当前阶段：P2 assemble 局部种子邻域组装链路已完成并接入 pipeline；资产面板构建骨架、CARD 真实面板归一化、BacMet2 蛋白 MRG 面板与 blastx 通路、NCBI RefSeq16S+taxdump 真实 tax 面板接入已完成，后续按新指令推进**。
+- **当前阶段：P2 assemble 局部种子邻域组装链路已完成并接入 pipeline；CARD、BacMet2、RefSeq16S+taxdump、TnCentral MGE 与 Pfam 39.0 真实资产均已接入；保守结构域默认切换为 Pfam-A HMM（hmmpress + hmmscan），blastn marker 通路保留为回退**。
 - 备注：probe/mine/assemble/search/evidence/score/report 已全链路接线；README、CLI 帮助、`EXTARG_SNAPSHOT.html` 与 `EXTARG_CHANGELOG.md` 均按当前阶段同步，端到端可从 build-db 跑到 report。
 - 历史记录：`domain.py` 闭环时为 evidence 6/7、201 passed；`domain.py` 状态仍见 §3 清单，`DomainCall` 语义差异仍见 §6.4。
 - 已完成清单追加：全链路产物契约表已定义并同步到 README 与 `EXTARG_SNAPSHOT.html`（见 §9）。
@@ -15,18 +15,18 @@
 - `seeds/` 进度：**6/6 全部闭环，已完成代码规范化，交付就绪**（`index.py`、`probe.py`、`filter.py`、`coverage.py`、`export.py`、`build.py`）。
 - `assemble/` 已闭环：模块文件为 4 个（`contigs.py`、`graph.py`、`pathex.py`、`walk.py`）；de Bruijn 建图/低覆盖 tip 修剪/bubble 合并与歧义保留、路径打分与选择、seed 双向延伸、邻域截断与 FASTA/JSON 质检写出均已接入 pipeline。
 - `evidence/` 进度：**7/7 全部闭环**（`arg.py`、`abundance.py`、`mge.py`、`mrg.py`、`taxonomy.py`、`domain.py`、`synteny.py` 均已交付就绪）。
-- 测试用例数（当前口径）：`python -m pytest -q` → **358 passed**（2026-12-01 真实 MGE 面板接入后复测；早期 215/243/341/348/350/355/356 等口径见下方历史记录）。
-  - 分解：`test_journal.py` 4 + `test_fastx.py` 7 + `test_kmer.py` 10 + `test_sampling.py` 10 + `test_blast.py` 10 + `test_skeleton.py` 2 + `test_seeds_index.py` 7 + `test_probe.py` 10 + `test_filter.py` 10 + `test_coverage.py` 10 + `test_export.py` 10 + `test_build.py` 10 + `test_contigs.py` 10 + `test_graph.py` 10 + `test_pathex.py` 10 + `test_walk.py` 10 + `test_arg.py` 11 + `test_abundance.py` 10 + `test_mge.py` 10 + `test_mrg.py` 10 + `test_taxonomy.py` 10 + `test_domain.py` 10 + `test_synteny.py` 14 = 215（common 五模块 41，骨架 2，seeds 57，assemble 40，evidence 75）。
+- 测试用例数（当前口径）：`python -m pytest -q` → **375 passed**（2026-12-02 Pfam-A HMM 路线接入后复测；早期 215/243/341/348/350/355/356/358 等口径见下方历史记录）。
+  - 本轮新增 `tests/test_hmmer.py` 与 `tests/test_domain_hmm.py`，并扩展 `test_asset_build.py`、`test_cli_search.py`、`test_search_chain.py`、`test_score_cli.py`；下方 215 项分解表仅覆盖早期基线。
    - 备忘口径曾写“53 个新增测试”，已按实际收集结果修正；上方分解表仅覆盖早期 215 项，后续新增 `test_pipeline_dispatch.py`、`test_evidence_io.py`、`test_adapter.py`、`test_blast_commands.py`、`test_cli_evidence_status.py` 共 28 项，合计 243；恢复工作时以实际运行结果为准。
    - 本轮新增 `test_search_chain.py`、`test_cli_search.py` 共 27 项；search 阶段 `python -m pytest -q` → 270 passed（2026-11-28 复测）。
   - score 阶段新增 `test_score_attribution.py`、`test_score_cli.py` 共 13 项；`python -m pytest -q` → 283 passed（2026-11-28 复测，保留为 report 阶段基线）。
   - report 阶段新增 `test_report_render.py`、`test_cli_report.py` 共 10 项，并扩展 score 端到端测试；阶段基线 `python -m pytest -q` → **293 passed**（2026-11-28 复测，历史口径）。
 - 已完成清单：report/ 三类产物 `result.json` / `neighborhood.svg` / `report.html`，只格式化 score 产物，不新增判定逻辑；probe/mine 入口接线已完成，`pipeline` 可从 build-db 一键跑到 report。
-- 验收口径：保留历史 283 passed/49 桩、report 阶段 293 passed/44 桩、probe/mine 阶段 299 passed/45 模块/44 桩；call_arg_family 阶段 307 passed/45 模块/43 桩；score 标定阶段 320 passed/45 模块/37 桩；P1 后段 323 passed/45 模块/35 桩；P2 assemble 阶段 341 passed/45 模块/33 桩；资产基线阶段 348 passed/45 模块/33 桩；BacMet2 来源登记阶段 350 passed/45 模块/33 桩；BacMet2 blastx 阶段 355 passed/45 模块/33 桩；真实 MGE 面板阶段 358 passed/45 模块/27 桩（历史桩数沿用 `NotImplementedError` 子串口径；自 2026-12-01 起统一为真实 `raise NotImplementedError` 语句计数）。
+- 验收口径：保留历史 283 passed/49 桩、report 阶段 293 passed/44 桩、probe/mine 阶段 299 passed/45 模块/44 桩；call_arg_family 阶段 307 passed/45 模块/43 桩；score 标定阶段 320 passed/45 模块/37 桩；P1 后段 323 passed/45 模块/35 桩；P2 assemble 阶段 341 passed/45 模块/33 桩；资产基线阶段 348 passed/45 模块/33 桩；BacMet2 来源登记阶段 350 passed/45 模块/33 桩；BacMet2 blastx 阶段 355 passed/45 模块/33 桩；真实 MGE 面板阶段 358 passed/45 模块/27 桩；Pfam-A HMM 阶段 375 passed/46 模块（历史桩数沿用 `NotImplementedError` 子串口径；自 2026-12-01 起统一为真实 `raise NotImplementedError` 语句计数）。
 - 已完成记录：`evidence.arg.call_arg_family` 已落地并接入 score 出口；`attribution_result.tsv` 与 `result.json` 的 `arg_family` / `arg_allele` 给出真实判定，阈值与面板口径见 §16。
 - 已完成记录：`features.py` 特征提取、`model.py` PAVA isotonic 校准、`confidence.py` 三级分档与验证集接入均已落地，sklearn 为可选依赖，缺失时回退纯 Python 等距回归，无验证集时降级启发式。
 - 已完成记录：`classify_mobility` 与 `decide_replicon` 已落地为真实规则实现；`attribution_result.tsv` / `result.json` 已增加 `mobility_level`、`mobility_evidence`、`replicon_type`、`replicon_confidence`。
-- 已完成记录：`call_arg_family`、`mobility` / `replicon` 判定、置信度标定均已落地；P1 后段基线为 323 passed/45 模块/35 桩，当前以真实 MGE 面板阶段 358 passed/45 模块/27 桩为准（桩数为真实 `raise NotImplementedError` 语句口径）。
+- 已完成记录：`call_arg_family`、`mobility` / `replicon` 判定、置信度标定均已落地；当前以 Pfam-A HMM 阶段 375 passed/46 模块为准（桩数为真实 `raise NotImplementedError` 语句口径；`common/hmmer.py` 为新增模块）。
 - 已完成记录：`graph.py` 建图与修图、`pathex.py` 路径打分与选择、`walk.py` seed 延伸与邻域提取、`contigs.py` 写出与质检均已实现，并经 pipeline 的 `mine → assemble → search` 接线。
 - 本轮备注：只补 assemble 局部组装链路与 pipeline 接线，不改画像、置信度标定、归属判定与 report 渲染；仅对召回 seed 位点做局部双向延伸，非全样本组装。
 - 保留语义与边界记录：`DomainCall`（分类域）vs `DomainHit`（蛋白保守结构域）；MRG 旧桩（金属抗性共选择）vs 新画像（辅助耐药基因）；`seeds.recruit` / `readchannel` / `panel` 与 evidence 旧接口桩按计划保留。
@@ -49,13 +49,14 @@
 
 ## 3. 模块完成度清单
 
-### common/（5/5 已闭环）
+### common/（6/6 已闭环）
 
 - [x] `journal.py` — 断点续跑、确定性时间戳
 - [x] `fastx.py` — 双端质控整对丢弃
 - [x] `kmer.py` — 双层接口：uint64/bytes 滚动哈希 + 字符串兼容层
 - [x] `sampling.py` — 分层采样、代表性分数
 - [x] `blast.py` — tabular 解析、E-value 过滤
+- [x] `hmmer.py` — `HmmerRunner`、hmmpress/hmmscan 调用、domtblout 解析与索引校验
 
 补充：`extarg/pipeline.py` 已对齐 journal 接口；`tests/test_skeleton.py` 的 2 个基础导入/帮助用例保留并通过。
 
@@ -123,7 +124,7 @@
 
 - `pyproject.toml`：`requires-python = ">=3.10"`，依赖为 `numpy`、`scipy`、`networkx`、`pytest`（不含 `biopython`）。
 - 已执行过 `pip install -e .`；本地 Python 3.10.7。
-- 最后一次完整验证：`python -m pytest -q` → `358 passed`（2026-12-01，真实 MGE 面板接入后复测；清理 `__pycache__`/`.pytest_cache`）。
+- 最后一次完整验证：`python -m pytest -q` → `375 passed`（2026-12-02，Pfam-A HMM 路线接入后复测；清理 `__pycache__`/`.pytest_cache`）。
 - 每次收尾清理 `__pycache__` 与 `.pytest_cache`。
 - 当前目录是 git 仓库；用户未明确要求时不要 commit。
 
@@ -137,7 +138,7 @@
 - `mge.py`：`MGEType` 四类（IS/integrase/transposase/conjugation）；`MGEHit.is_reliable` 阈值 0.7/0.6，`MGERegion.is_complex` 需 >=2 种类型，`MGEProfile.is_mobile_rich` 阈值 0.3；`filter_mge_hits` 默认 0.6/0.5 且返回新列表；`merge_adjacent_hits` 按 contig 分组、start 升序、间距 <=50 合并、类型取并集；`build_mge_profiles` 过滤后按区域总长计算占比并钳位 0~1，空 contig 长度时占比 0.0，结果按 contig_id 排序，只读输入。ARG 可移动性与共定位打分留给 `synteny.py` 与归属融合模块。
 - `mrg.py`：`MRGType` 四类（efflux/porin/regulator/modifier），与核心 ARG 分开；`MRGHit.is_reliable` 阈值 0.7/0.6；`MRGProfile.is_mrg_rich` 阈值 0.2，`type_diversity` 为类型集合大小；`filter_mrg_hits` 默认 0.6/0.5 且返回新列表；`build_mrg_profiles` 过滤后汇总命中类型与命中长度之和（不做区间去重），占比钳位 0~1，空 contig 长度时 0.0，按 contig_id 排序，只读输入。耐药表型与 ARG-MRG 共定位打分留给 `synteny.py` 与归属融合模块。
 - `taxonomy.py`：`TaxRank` 七级（domain→species）；`TaxAssignment.__post_init__` 将 confidence 钳位 0~1，`is_reliable` 阈值 0.8；`TaxProfile.is_classified` 看是否存在可靠指派，`domain` 返回首个 DOMAIN 名；`filter_reliable_assignments` 默认阈值 0.7 且返回新列表；`pick_best_species` 只取可靠 SPECIES 中置信度最高者，无则 None；`build_tax_profiles` 过滤后按层级顺序稳定排序，best_species 需可靠，best_genus 取通过过滤的 GENUS 中置信度最高者（不要求 0.8，适配新类群），无匹配均为 None；按 contig_id 排序且只读输入。仅消费上游分类结果，不做底层比对。
-- `domain.py`：`DomainSource` 四类（Pfam/TIGRFAM/CDD/SUPERFAMILY）；`DomainHit.is_reliable` 为 evalue <= 1e-5 且 score >= 30；`DomainProfile.is_domain_rich` 阈值 0.3，`source_diversity` 为来源集合大小；`filter_domain_hits` 默认 evalue <= 1e-3、score >= 20 且返回新列表；`build_domain_profiles` 过滤后汇总 domain_id 集合与命中长度之和（不做区间去重），占比钳位 0~1，空 contig 长度时 0.0，按 contig_id 排序且只读输入。仅消费上游 hmmsearch 解析结果，不做底层比对；大量新颖蛋白无注释时画像可为空。
+- `domain.py`：`DomainSource` 四类（Pfam/TIGRFAM/CDD/SUPERFAMILY）；`DomainHit.is_reliable` 为 evalue <= 1e-5 且 score >= 30；`DomainProfile.is_domain_rich` 阈值 0.3，`source_diversity` 为来源集合大小；`filter_domain_hits` 默认 evalue <= 1e-3、score >= 20 且返回新列表；`build_domain_profiles` 过滤后汇总 domain_id 集合与命中长度之和（不做区间去重），占比钳位 0~1，空 contig 长度时 0.0，按 contig_id 排序且只读输入。默认 `search_domain_hmm` 对 contig 做六框翻译、按 `*` 切 ORF、写临时蛋白 FASTA 并调用 `hmmscan --domtblout --cut_ga`；domtblout envelope 坐标映射回 contig 1-based 闭区间，Pfam accession 去版本号作为 `domain_id`，按 `(contig_id, domain_id, start, end)` 去重。`search_domain_markers` 保留为 blastn 回退；大量新颖蛋白无注释时画像可为空。
 - `synteny.py`：融合 MGE/MRG/tax/domain 四类画像；`score_mge` 仅认可靠 MGE 命中（1.0/0.0），`score_mrg` 与 `score_domain` 为富集 1.0/有命中 0.5，`score_tax` 为可靠物种 1.0/仅属 0.5；有效证据数按各类画像的有效性判定（MGE 有命中、MRG 有命中、tax 有可靠指派、domain 有命中），分级 0/1/2/>=3 对应 NONE/WEAK/MODERATE/STRONG；`compute_composite` 默认权重 0.35/0.25/0.20/0.20，外部权重先与默认值合并再按总和归一化，总和 <=0 时返回 0.0，最终钳位 0~1；`build_synteny_profiles` 按 contig_id 排序、缺失画像置 None、只读输入。只做证据汇总打分，不改上游注释。
 - `score/attribution.py`：按 `probe_id`/`contig_id`/`accession` 对齐五类 hits 与 `SyntenyProfile`；`merge_all_evidence` 支持路径或对象输入，并用 `evidence.adapter` 在新旧 `SyntenyProfile`/`SyntenyFeature` 间转换；无 evidence 画像但有辅助 hits 时在 score 内部构造降级画像；不改 `evidence/synteny.py`。
 - `score/feature_export.py`：`features.json` 保存每个候选位点的五类原始 hits、画像、旧距离型 `SyntenyFeature`、`FeatureBundle` 与归一化信号；`confidence.json` 汇总 locus/contig/sample 三级统计，高置信阈值 0.7、中置信阈值 0.4；journal 追加 score 阶段起止、候选数与高置信数事件。
@@ -350,9 +351,9 @@ run_dir/
 - CLI / README：`pipeline` / `run` 新增 `--no-assemble`（默认开启），`assemble` 子命令支持 `--kmer-size` / `--min-coverage` / `--neighborhood-size`；术语 EXTARG / `extarg`，明确局部邻域组装。
 - 验收记录：新增 `tests/test_assemble_pipeline.py` 并扩展 graph/pathex/walk/contigs/pipeline 测试；`python -m pytest -q` → **341 passed**；45 个模块（含 `extarg` 根包）导入通过；`raise NotImplementedError` 当前为 33，assemble 四模块已无桩；`assemble --help` / `run --help` 已核对；缓存清理后复测同数。
 
-## 20. 当前项目快照口径（2026-11-30）
+## 20. 历史快照口径（2026-11-30；最新见 §24）
 
-- `EXTARG_SNAPSHOT.html` 与本文同步：阶段为 P2 assemble 完成 + 资产面板基线 + BacMet2 蛋白面板与 blastx 通路；验证口径 356 passed / 45 模块 / 27 桩（真实 `raise NotImplementedError` 语句口径）。
+- 2026-11-30 快照：阶段为 P2 assemble 完成 + 资产面板基线 + BacMet2 蛋白面板与 blastx 通路；当时验证口径 356 passed / 45 模块 / 27 桩。`EXTARG_SNAPSHOT.html` 已同步到 2026-12-02 的 375 passed / 46 模块 / Pfam-A HMM 口径。
 - 快照明确记录：局部 `contigs.fasta`、`assembly_report.json`、合并查询 `search_queries.fasta`；不写 `graph.gfa`，不做全局宏基因组组装。
 - 快照新增资产口径：7 个面板通过 `normalize` / `validate`，ARG 面板 6059 条，MRG 面板 753 条，tax marker/taxonomy_map 由 RefSeq 16S（Archaea 1160 + Bacteria 26888）+ rankedlineage 生成共 28048 条；CARD 来源为 `verified`，BacMet2 EXP 与 NCBI tax 原始数据为 `downloaded` 且已接入对应面板；MGE/domain 面板仍为 `smoke-test`。
 - 快照保留边界：seeds 旧接口、evidence 旧接口、sampling/blast 等历史桩不承诺清零；`--no-assemble` 回退原始 `queries.fasta`；`result.json` 通过 `score_fields` 复制 score 结论，不重新判定。
@@ -390,3 +391,19 @@ run_dir/
 - 类型分布（753 条）：`efflux` 246、`regulator` 128、`modifier` 97、`porin` 19、`other` 263；`other` 保留未明确机制的 BacMet 条目，避免错误机制归因。
 - 验证：`normalize` / `validate` 通过 7 个面板，MRG 753 条；`pytest tests/test_blast_commands.py tests/test_mrg.py tests/test_asset_build.py` → 29 passed；`python -m pytest -q` → **355 passed**；真实 `build-db --mrg-mode blastx` 生成 `mrg.phr/.pin/.psq`，`search --mrg-mode blastx` 空命中与阳性命中均写出合法 `mrg_hits.tsv`，阳性命中 `BAC0001_abeM_Q5FAM9` identity/coverage 均为 1.0。
 - 待办：BacMet 与 MGE/ISfinder 的许可及再分发条款未确认；MRG `other` 条目需人工审阅后再用于机制结论；truth/validation_set 未构建；未提交 git。
+
+
+## 24. 本轮备注（Pfam-A HMM 保守结构域路线）
+
+- 本轮将保守结构域证据从 blastn 代表序列切换为 Pfam-A HMM；默认 domain_mode=hmm，--domain-mode blastn 保留为 legacy marker 回退，不改变其它四类检索逻辑。
+- 新增 extarg/common/hmmer.py：HmmerRunner、HmmerDomainHit、Hmmer*Error、has_valid_index、
+un_hmmpress、parse_domtblout、
+un_hmmscan；subprocess 列表参数、shell=False、失败写 journal、临时 domtblout 清理、支持 --cut_ga 与 -E。
+- extarg/evidence/domain.py：新增标准遗传密码六框翻译、反向互补、ORF 切分（默认最短 20 aa）、domtblout envelope 坐标映射回 contig 1-based 闭区间、Pfam accession 去版本号、按 (contig_id, domain_id, start, end) 去重；search_domain_hmm 已实现，search_domain_markers 保留。
+- extarg/pipeline.py / extarg/cli.py：uild-db 将 .hmm.gz 解压或复制为 <db>/domain.hmm 并执行 hmmpress，校验 .h3{f,i,m,p}；search 使用 <db>/domain.hmm 调用 hmmscan。新增 --domain-hmm、--domain-mode、--domain-min-orf-aa、--domain-hmm-cut-ga、--hmmpress、--hmmscan、--hmmpress-timeout；--domain-marker-fasta 改为可选。.hmm 与四个索引必须同时保留，因此不提供删除 .hmm 的选项。
+- scripts/build_assets.py / ssets/sources.json：新增 pfam_hmm_dat transform 与 domain_metadata TSV panel（9 字段，key 为去版本 Pfam accession）；登记 Pfam 39.0 .hmm.gz/.dat.gz/.version.gz 顶层 source、SHA256、CC0 1.0 许可与 Mistry 2021 引用。domain marker panel 标注为 legacy blastn fallback。
+- 真实 Pfam 39.0 数据：Pfam-A.hmm.gz 658,389,433 B，解压 3,647,010,479 B，53275 条 HMMER3 记录；.dat.gz 解压 8,477,136 B；.hmm 与 .dat 的 AC/ID/ACC/NAME 双向差集为 0。domain_metadata.tsv normalize/validate 通过，53275 条。
+- 验收：python -m pytest -q → **375 passed**；
+ormalize / alidate 8 个面板通过，domain_metadata.tsv 53275 条；python -m compileall -q extarg scripts tests 通过。
+- 边界：本机未安装 HMMER（hmmpress/hmmscan 不在 PATH，pyhmmer 未安装），Pfam HMM 建库/检索尚未做真实端到端实跑；HMM 索引与 <db>/domain.hmm 合计体积较大，发布策略待定；未提交 git。
+- 关联：EXTARG_CHANGELOG.md 2026-12-02 条目、ssets/sources.json、ssets/panels/domain_metadata.tsv、	ests/test_hmmer.py、	ests/test_domain_hmm.py。

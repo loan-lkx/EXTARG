@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import enum
+import tempfile
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List
@@ -10,6 +12,7 @@ from typing import Dict, List
 from extarg.assemble.contigs import LocalContig
 from extarg.common.blast import AlignmentRow, BlastRunner, run_blastn
 from extarg.common.fastx import read_fastx
+from extarg.common.hmmer import HmmerDomainHit, HmmerRunner, run_hmmscan
 from extarg.evidence import io_utils
 
 _DOMAINHIT_FIELDS = (
@@ -23,9 +26,81 @@ _DOMAINHIT_FIELDS = (
     "score",
 )
 
+_GENETIC_CODE = {
+    "TTT": "F",
+    "TTC": "F",
+    "TTA": "L",
+    "TTG": "L",
+    "TCT": "S",
+    "TCC": "S",
+    "TCA": "S",
+    "TCG": "S",
+    "TAT": "Y",
+    "TAC": "Y",
+    "TAA": "*",
+    "TAG": "*",
+    "TGT": "C",
+    "TGC": "C",
+    "TGA": "*",
+    "TGG": "W",
+    "CTT": "L",
+    "CTC": "L",
+    "CTA": "L",
+    "CTG": "L",
+    "CCT": "P",
+    "CCC": "P",
+    "CCA": "P",
+    "CCG": "P",
+    "CAT": "H",
+    "CAC": "H",
+    "CAA": "Q",
+    "CAG": "Q",
+    "CGT": "R",
+    "CGC": "R",
+    "CGA": "R",
+    "CGG": "R",
+    "ATT": "I",
+    "ATC": "I",
+    "ATA": "I",
+    "ATG": "M",
+    "ACT": "T",
+    "ACC": "T",
+    "ACA": "T",
+    "ACG": "T",
+    "AAT": "N",
+    "AAC": "N",
+    "AAA": "K",
+    "AAG": "K",
+    "AGT": "S",
+    "AGC": "S",
+    "AGA": "R",
+    "AGG": "R",
+    "GTT": "V",
+    "GTC": "V",
+    "GTA": "V",
+    "GTG": "V",
+    "GCT": "A",
+    "GCC": "A",
+    "GCA": "A",
+    "GCG": "A",
+    "GAT": "D",
+    "GAC": "D",
+    "GAA": "E",
+    "GAG": "E",
+    "GGT": "G",
+    "GGC": "G",
+    "GGA": "G",
+    "GGG": "G",
+}
+
+_COMPLEMENT = str.maketrans(
+    "ACGTRYKMSWBDHVNacgtrykmswbdhvn",
+    "TGCAYRMKSWVHDBNtgcayrmkswvhdbn",
+)
+
 
 class DomainSource(enum.Enum):
-    """结构域注释来源枚举。"""
+    """结构域注释来源枚举（当前 blastn marker 主用 PFAM/自定义来源；HMM 路线后可扩展）。"""
 
     PFAM = "Pfam"
     TIGRFAM = "TIGRFAM"
@@ -81,6 +156,19 @@ class DomainProfile:
     def source_diversity(self) -> int:
         """注释来源多样性。"""
         return len({hit.source for hit in self.hits})
+
+
+@dataclass(frozen=True)
+class _Orf:
+    """六框翻译得到的一条候选开放阅读框（核酸坐标为 0-based 半开区间）。"""
+
+    orf_id: str
+    contig_id: str
+    amino_acids: str
+    nt_start: int
+    nt_end: int
+    strand: str
+    frame: int
 
 
 def filter_domain_hits(
@@ -259,8 +347,8 @@ def search_domain_markers(
 ) -> List[DomainHit]:
     """调用 blastn 检索保守结构域 marker 库并产出 DomainHit。
 
-    本轮统一走 blastn 通路，不接入 hmmer/hmmsearch。兼容旧调用
-    ``search_domain_markers(contig, rows)``。
+    当前默认（且唯一实现）为 blastn 代表序列同源通路；不在此函数内执行 hmmer。
+    兼容旧调用 ``search_domain_markers(contig, rows)``。
     """
     if isinstance(query, LocalContig):
         if not isinstance(database, list):
@@ -286,6 +374,224 @@ def search_domain_markers(
     return _domain_hits_from_rows(contigs, rows)
 
 
+def _reverse_complement(sequence: str) -> str:
+    """返回 IUPAC 兼容的反向互补序列。"""
+    return sequence.translate(_COMPLEMENT)[::-1]
+
+
+def _translate(sequence: str, frame: int) -> str:
+    """按标准遗传密码翻译指定读框；未知密码子记为 X。"""
+    amino_acids: list[str] = []
+    for offset in range(frame, len(sequence) - 2, 3):
+        codon = sequence[offset : offset + 3].upper()
+        amino_acids.append(_GENETIC_CODE.get(codon, "X"))
+    return "".join(amino_acids)
+
+
+def _orf_interval(
+    sequence_length: int,
+    strand: str,
+    frame: int,
+    amino_start: int,
+    amino_end: int,
+) -> tuple[int, int]:
+    """把读框内的氨基酸半开区间映射回 contig 核酸半开区间。"""
+    if strand == "+":
+        return frame + 3 * amino_start, frame + 3 * amino_end
+    return (
+        sequence_length - (frame + 3 * amino_end),
+        sequence_length - (frame + 3 * amino_start),
+    )
+
+
+def _iter_orf_segments(
+    contig_id: str,
+    sequence: str,
+    *,
+    min_orf_aa: int,
+    counter: Iterator[int],
+) -> Iterator[_Orf]:
+    """对单条 contig 做六框翻译，按终止符切分并产出足够长的 ORF。"""
+    sequence_length = len(sequence)
+    translated = (
+        ("+", 0, _translate(sequence, 0)),
+        ("+", 1, _translate(sequence, 1)),
+        ("+", 2, _translate(sequence, 2)),
+        ("-", 0, _translate(_reverse_complement(sequence), 0)),
+        ("-", 1, _translate(_reverse_complement(sequence), 1)),
+        ("-", 2, _translate(_reverse_complement(sequence), 2)),
+    )
+    safe_contig_id = "_".join(contig_id.split())
+    for strand, frame, protein in translated:
+        segment_start = 0
+        for index, amino_acid in enumerate(protein):
+            if amino_acid != "*":
+                continue
+            if index - segment_start >= min_orf_aa:
+                nt_start, nt_end = _orf_interval(
+                    sequence_length, strand, frame, segment_start, index
+                )
+                yield _Orf(
+                    orf_id=f"orf{next(counter)}|{safe_contig_id}",
+                    contig_id=contig_id,
+                    amino_acids=protein[segment_start:index],
+                    nt_start=nt_start,
+                    nt_end=nt_end,
+                    strand=strand,
+                    frame=frame,
+                )
+            segment_start = index + 1
+        if len(protein) - segment_start >= min_orf_aa:
+            nt_start, nt_end = _orf_interval(
+                sequence_length, strand, frame, segment_start, len(protein)
+            )
+            yield _Orf(
+                orf_id=f"orf{next(counter)}|{safe_contig_id}",
+                contig_id=contig_id,
+                amino_acids=protein[segment_start:],
+                nt_start=nt_start,
+                nt_end=nt_end,
+                strand=strand,
+                frame=frame,
+            )
+
+
+def iter_orfs(contigs: Iterable[LocalContig], min_orf_aa: int = 20) -> Iterator[_Orf]:
+    """对多条 contig 做六框翻译并惰性产出 ORF。"""
+    if min_orf_aa < 1:
+        raise ValueError(f"min_orf_aa 必须为正：{min_orf_aa}")
+    counter = iter(range(10**12))
+    for contig in contigs:
+        yield from _iter_orf_segments(
+            contig.contig_id,
+            contig.seq,
+            min_orf_aa=min_orf_aa,
+            counter=counter,
+        )
+
+
+def _strip_pfam_version(accession: str) -> str:
+    """去除 Pfam 登录号版本后缀（PF00069.28 -> PF00069）；缺省标记返回空串。"""
+    token = _clean_domain_token(accession, "")
+    if token == "-":
+        return ""
+    if token.startswith("PF") and "." in token:
+        return token.split(".", 1)[0]
+    return token
+
+
+def _map_domain_interval(orf: _Orf, envelope_from: int, envelope_to: int) -> tuple[int, int]:
+    """把 domtblout 在 ORF 蛋白上的包络坐标映射为 contig 1-based 闭区间。"""
+    amino_start = max(0, envelope_from - 1)
+    amino_end = min(len(orf.amino_acids), envelope_to)
+    if amino_end <= amino_start:
+        raise ValueError(
+            f"无效的 domtblout 包络坐标：{envelope_from}-{envelope_to}"
+        )
+    if orf.strand == "+":
+        dna_start = orf.nt_start + 3 * amino_start
+        dna_end = orf.nt_start + 3 * amino_end
+    else:
+        dna_start = orf.nt_end - 3 * amino_end
+        dna_end = orf.nt_end - 3 * amino_start
+    return dna_start + 1, dna_end
+
+
+def _domain_hits_from_hmmer(
+    orfs: dict[str, _Orf],
+    rows: Iterable[HmmerDomainHit],
+) -> List[DomainHit]:
+    """把 domtblout 记录映射为 contig 坐标系中的 DomainHit 并去重。"""
+    best: dict[tuple[str, str, int, int], DomainHit] = {}
+    for row in rows:
+        orf = orfs.get(row.query_name)
+        if orf is None:
+            continue
+        try:
+            start, end = _map_domain_interval(orf, row.envelope_from, row.envelope_to)
+        except ValueError:
+            continue
+        domain_id = _strip_pfam_version(row.target_accession) or row.target_name
+        domain_name = _clean_domain_token(row.description or row.target_name, row.target_name)
+        hit = DomainHit(
+            contig_id=orf.contig_id,
+            domain_id=domain_id,
+            domain_name=domain_name,
+            source=DomainSource.PFAM,
+            start=start,
+            end=end,
+            evalue=float(row.independent_evalue),
+            score=float(row.domain_score),
+        )
+        key = (hit.contig_id, hit.domain_id, hit.start, hit.end)
+        current = best.get(key)
+        if current is None or (hit.evalue, -hit.score) < (current.evalue, -current.score):
+            best[key] = hit
+    return sorted(
+        best.values(),
+        key=lambda hit: (hit.contig_id, hit.start, hit.end, hit.domain_id),
+    )
+
+
+def search_domain_hmm(
+    query_fasta: str | Path,
+    hmm_db: str | Path,
+    *,
+    hmmscan: str | Path | None = None,
+    threads: int = 1,
+    evalue: float = 1e-5,
+    output: str | Path | None = None,
+    journal_path: str | Path | None = None,
+    step: str = "search",
+    min_orf_aa: int = 20,
+    use_ga: bool = True,
+) -> List[DomainHit]:
+    """用 Pfam-A HMM 扫描 contig 六框翻译产物并产出核酸坐标 DomainHit。
+
+    ORF 使用标准遗传密码，按终止符切分；至少 ``min_orf_aa`` 个氨基酸才
+    进入 hmmscan。domtblout 的蛋白包络坐标映射回 contig 1-based 闭区间，
+    同时保留反向链上的正确顺序。``use_ga=True`` 时使用 Pfam 推荐的
+    ``--cut_ga`` 阈值。
+    """
+    contigs = _load_query_contigs(query_fasta)
+    orfs = list(iter_orfs(contigs, min_orf_aa=min_orf_aa))
+    if not orfs:
+        return []
+    temporary = tempfile.NamedTemporaryFile(
+        mode="w",
+        suffix=".fasta",
+        prefix="extarg_orfs_",
+        delete=False,
+        encoding="utf-8",
+        newline="\n",
+    )
+    orf_path = Path(temporary.name)
+    try:
+        for orf in orfs:
+            temporary.write(f">{orf.orf_id}\n{orf.amino_acids}\n")
+        temporary.close()
+        runner = HmmerRunner(
+            hmmscan=Path(hmmscan) if hmmscan is not None else None,
+            threads=threads,
+        )
+        rows = run_hmmscan(
+            runner,
+            Path(hmm_db),
+            orf_path,
+            Path(output) if output is not None else None,
+            threads=threads,
+            use_ga=use_ga,
+            evalue=evalue,
+            journal_path=str(journal_path) if journal_path is not None else None,
+            step=step,
+        )
+    finally:
+        if not temporary.closed:
+            temporary.close()
+        orf_path.unlink(missing_ok=True)
+    return _domain_hits_from_hmmer({orf.orf_id: orf for orf in orfs}, rows)
+
+
 __all__ = [
     "DomainSource",
     "DomainHit",
@@ -296,6 +602,7 @@ __all__ = [
     "load_domain_hits",
     "write_domain_hits",
     "search_domain_markers",
+    "search_domain_hmm",
     "DomainCall",
     "load_domain_markers",
     "call_domain",

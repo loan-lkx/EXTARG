@@ -57,11 +57,13 @@ run_dir/
 from __future__ import annotations
 
 import csv
+import gzip
+import shutil
 import time
 from pathlib import Path
 from typing import Any, Callable
 
-from extarg.common import journal
+from extarg.common import hmmer, journal
 from extarg.common.blast import BlastRunner
 
 STEP_ORDER: tuple[str, ...] = (
@@ -187,15 +189,18 @@ def _tax_candidate_to_assignment(candidate: Any) -> Any:
 
 
 def _configured_db_targets(
-    params: dict[str, Any], db_dir: Path
+    params: dict[str, Any], db_dir: Path, domain_mode: str = "hmm"
 ) -> list[tuple[str, Path, Path, str]]:
-    """解析已提供输入对应的 blast 库目标；未配置的库不参与本轮建库。"""
+    """解析已提供输入对应的检索库目标；未配置的库不参与本轮建库。"""
     arg_fasta = params.get("arg_fasta") or params.get("ref_fna")
     arg_prefix = "arg" if params.get("arg_fasta") else "ref"
     targets: list[tuple[str, Path, Path, str]] = []
     for name, key, prefix_name, label in _DB_SPECS:
         if name == "arg":
             prefix_name = arg_prefix
+        if name == "domain" and domain_mode == "hmm":
+            key = "domain_hmm"
+            label = "Pfam-A HMM 库"
         value = arg_fasta if name == "arg" else params.get(key)
         if value is None or str(value) == "":
             continue
@@ -203,25 +208,62 @@ def _configured_db_targets(
     return targets
 
 
+def _build_domain_hmm_db(
+    params: dict[str, Any],
+    source: Path,
+    prefix: Path,
+    log_path: str,
+    *,
+    force: bool,
+) -> None:
+    """解压/复制 HMM 到 db 目录并执行 hmmpress。"""
+    prefix.parent.mkdir(parents=True, exist_ok=True)
+    destination = Path(f"{prefix}.hmm")
+    compressed = source.suffix.lower() == ".gz"
+    if compressed:
+        with gzip.open(source, "rb") as source_handle, destination.open("wb") as target_handle:
+            shutil.copyfileobj(source_handle, target_handle, length=1024 * 1024)
+    elif source.resolve() != destination.resolve():
+        shutil.copyfile(source, destination)
+    runner = hmmer.HmmerRunner(
+        hmmpress=_as_path(params["hmmpress"]) if params.get("hmmpress") else None,
+        threads=int(params.get("threads", 1)),
+    )
+    hmmer.run_hmmpress(
+        runner,
+        destination,
+        journal_path=log_path,
+        step="build-db",
+        force=force,
+        timeout=int(params.get("hmmpress_timeout", 7200)),
+    )
+
+
 def build_reference_db(params: dict[str, Any], *, force: bool | None = None) -> str:
-    """构建五套 blast 检索库；已有有效库且未强制时逐库跳过。"""
+    """构建五套检索库；已有有效库且未强制时逐库跳过。"""
     from extarg.common import blast
 
     effective_force = bool(params.get("force", False)) if force is None else force
     mrg_mode = str(params.get("mrg_mode", "blastx"))
     if mrg_mode not in ("blastn", "blastx"):
         raise PipelineStepError("build-db", f"不支持的 mrg_mode：{mrg_mode}")
+    domain_mode = str(params.get("domain_mode", "hmm"))
+    if domain_mode not in ("blastn", "hmm"):
+        raise PipelineStepError("build-db", f"不支持的 domain_mode：{domain_mode}")
 
     def dbtype_for(name: str) -> str:
         return "prot" if name == "mrg" and mrg_mode == "blastx" else "nucl"
 
+    def is_valid(name: str, prefix: Path) -> bool:
+        if name == "domain" and domain_mode == "hmm":
+            return hmmer.has_valid_index(Path(f"{prefix}.hmm"))
+        return _is_valid_blast_db(prefix, dbtype_for(name))
+
     db_dir = _as_path(params["db"])
     log_path = str(_journal_path(params))
-    targets = _configured_db_targets(params, db_dir)
+    targets = _configured_db_targets(params, db_dir, domain_mode)
     pending = [
-        target
-        for target in targets
-        if effective_force or not _is_valid_blast_db(target[2], dbtype_for(target[0]))
+        target for target in targets if effective_force or not is_valid(target[0], target[2])
     ]
     if not pending:
         return "skipped"
@@ -238,17 +280,22 @@ def build_reference_db(params: dict[str, Any], *, force: bool | None = None) -> 
         detail = f"{name}:{prefix}"
         journal.log_start(log_path, "build-db", detail)
         try:
-            blast.run_makeblastdb(
-                runner,
-                fasta,
-                prefix,
-                dbtype=dbtype_for(name),
-                threads=runner.threads,
-                evalue=float(params.get("evalue", 1e-5)),
-                force=effective_force,
-                journal_path=log_path,
-                step="build-db",
-            )
+            if name == "domain" and domain_mode == "hmm":
+                _build_domain_hmm_db(
+                    params, fasta, prefix, log_path, force=effective_force
+                )
+            else:
+                blast.run_makeblastdb(
+                    runner,
+                    fasta,
+                    prefix,
+                    dbtype=dbtype_for(name),
+                    threads=runner.threads,
+                    evalue=float(params.get("evalue", 1e-5)),
+                    force=effective_force,
+                    journal_path=log_path,
+                    step="build-db",
+                )
         except Exception as exc:
             error = (
                 exc if isinstance(exc, PipelineError) else PipelineStepError("build-db", str(exc))
@@ -787,7 +834,25 @@ def _run_search(params: dict[str, Any]) -> None:
         )
         taxonomy.write_tax_hits(tax_hits, hits_dir / "tax_hits.tsv")
     if params.get("domain", True):
-        domain_hits = domain.search_domain_markers(contigs_path, db_dir / "domain", **common)
+        domain_mode = str(params.get("domain_mode", "hmm"))
+        if domain_mode == "hmm":
+            domain_hits = domain.search_domain_hmm(
+                contigs_path,
+                db_dir / "domain.hmm",
+                hmmscan=_as_path(params["hmmscan"]) if params.get("hmmscan") else None,
+                threads=runner.threads,
+                evalue=float(params.get("evalue", 1e-5)),
+                journal_path=str(_journal_path(params)),
+                step="search",
+                min_orf_aa=int(params.get("domain_min_orf_aa", 20)),
+                use_ga=bool(params.get("domain_hmm_cut_ga", True)),
+            )
+        elif domain_mode == "blastn":
+            domain_hits = domain.search_domain_markers(
+                contigs_path, db_dir / "domain", **common
+            )
+        else:
+            raise PipelineStepError("search", f"不支持的 domain_mode：{domain_mode}")
         domain.write_domain_hits(domain_hits, hits_dir / "domain_hits.tsv")
 
 
@@ -970,6 +1035,7 @@ _BUILD_INPUT_KEYS: tuple[str, ...] = (
     "tax_marker_fasta",
     "taxonomy",
     "domain_marker_fasta",
+    "domain_hmm",
     "mge_panel",
     "mrg_panel",
 )

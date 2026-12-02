@@ -73,7 +73,14 @@ def _add_pipeline_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--ref-fna", type=Path, default=None, help="兼容旧参数的 ARG 参考 FASTA")
     parser.add_argument("--tax-marker-fasta", type=Path, default=None, help="build-db 的分类标记序列库 FASTA")
     parser.add_argument("--taxonomy", type=Path, default=None, help="build-db 的分类映射 TSV")
-    parser.add_argument("--domain-marker-fasta", type=Path, default=None, help="build-db 的保守结构域 marker FASTA")
+    parser.add_argument("--domain-marker-fasta", type=Path, default=None, help="build-db 的保守结构域 marker FASTA（blastn 通路）")
+    parser.add_argument("--domain-hmm", type=Path, default=None, help="Pfam-A HMM 文件或 .hmm.gz（hmm 通路）")
+    parser.add_argument("--domain-mode", choices=("blastn", "hmm"), default="hmm", help="保守结构域检索模式：hmm（默认，Pfam-A HMM）或 blastn（marker 回退）")
+    parser.add_argument("--domain-min-orf-aa", type=_positive_int, default=20, help="六框翻译 ORF 最短氨基酸长度")
+    parser.add_argument("--domain-hmm-cut-ga", action=argparse.BooleanOptionalAction, default=True, help="hmmscan 是否使用 Pfam GA 阈值（--cut_ga）")
+    parser.add_argument("--hmmpress", type=Path, default=None, help="hmmpress 可执行文件路径，默认从 PATH 查找")
+    parser.add_argument("--hmmscan", type=Path, default=None, help="hmmscan 可执行文件路径，默认从 PATH 查找")
+    parser.add_argument("--hmmpress-timeout", type=_positive_int, default=7200, help="hmmpress 超时秒数")
     parser.add_argument("--mge-panel", type=Path, default=None, help="build-db 的 MGE 面板 FASTA")
     parser.add_argument("--mrg-panel", type=Path, default=None, help="build-db 的 MRG 面板 FASTA")
     parser.add_argument("--mrg-mode", choices=("blastn", "blastx"), default="blastx", help="MRG 检索模式；默认 blastx 使用蛋白面板")
@@ -117,7 +124,11 @@ def build_parser() -> argparse.ArgumentParser:
     build_db.add_argument("--ref-fna", type=Path, default=None, help="兼容旧参数的 ARG 参考 FASTA；新调用优先 --arg-fasta")
     build_db.add_argument("--tax-marker-fasta", type=Path, required=True, help="分类标记序列库 FASTA（blastn 建库）")
     build_db.add_argument("--taxonomy", type=Path, required=True, help="登录号到物种名的映射 TSV")
-    build_db.add_argument("--domain-marker-fasta", type=Path, required=True, help="保守结构域 marker 序列 FASTA（blastn 通路）")
+    build_db.add_argument("--domain-marker-fasta", type=Path, default=None, help="保守结构域 marker 序列 FASTA（blastn 通路）")
+    build_db.add_argument("--domain-hmm", type=Path, default=None, help="Pfam-A HMM 文件或 .hmm.gz（hmm 通路）")
+    build_db.add_argument("--domain-mode", choices=("blastn", "hmm"), default="hmm", help="保守结构域检索模式：hmm（默认，Pfam-A HMM）或 blastn（marker 回退）")
+    build_db.add_argument("--hmmpress", type=Path, default=None, help="hmmpress 可执行文件路径，默认从 PATH 查找")
+    build_db.add_argument("--hmmpress-timeout", type=_positive_int, default=7200, help="hmmpress 超时秒数")
     build_db.add_argument("--mge-panel", type=Path, required=True, help="MGE 面板 FASTA")
     build_db.add_argument("--mrg-panel", type=Path, required=True, help="MRG 面板 FASTA")
     build_db.add_argument("--mrg-mode", choices=("blastn", "blastx"), default="blastx", help="MRG 建库模式；默认 blastx 建立蛋白库")
@@ -227,8 +238,12 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("--taxonomy-map", type=Path, default=None, help="登录号到物种名映射 TSV，用于 tax 检索")
     search.add_argument("--blastn", type=Path, default=None, help="blastn 可执行文件路径，默认从 PATH 查找")
     search.add_argument("--blastx", type=Path, default=None, help="blastx 可执行文件路径，默认从 PATH 查找")
+    search.add_argument("--hmmscan", type=Path, default=None, help="hmmscan 可执行文件路径，默认从 PATH 查找")
+    search.add_argument("--domain-mode", choices=("blastn", "hmm"), default="hmm", help="保守结构域检索模式：hmm（默认，Pfam-A HMM）或 blastn（marker 回退）")
+    search.add_argument("--domain-min-orf-aa", type=_positive_int, default=20, help="六框翻译 ORF 最短氨基酸长度")
+    search.add_argument("--domain-hmm-cut-ga", action=argparse.BooleanOptionalAction, default=True, help="hmmscan 是否使用 Pfam GA 阈值（--cut_ga）")
     search.add_argument("--mrg-mode", choices=("blastn", "blastx"), default="blastx", help="MRG 检索模式；默认 blastx 使用蛋白面板")
-    search.add_argument("--evalue", type=float, default=1e-5, help="blastn/blastx 输出 E-value 上限")
+    search.add_argument("--evalue", type=float, default=1e-5, help="blastn/blastx/hmmscan 输出 E-value 上限（--cut_ga 时由 Pfam GA 决定）")
     search.add_argument("--arg", action=argparse.BooleanOptionalAction, default=True, help="启用或跳过 ARG 检索")
     search.add_argument("--mge", action=argparse.BooleanOptionalAction, default=True, help="启用或跳过 MGE 检索")
     search.add_argument("--mrg", action=argparse.BooleanOptionalAction, default=True, help="启用或跳过 MRG 检索")
@@ -304,7 +319,15 @@ def _handle_build_db(args: argparse.Namespace) -> None:
     _check_file(args.ref_fna, "旧 ARG 参考 FASTA")
     _check_file(args.tax_marker_fasta, "分类标记序列库 FASTA")
     _check_file(args.taxonomy, "分类学映射")
-    _check_file(args.domain_marker_fasta, "保守结构域 marker 库 FASTA")
+    if args.domain_mode == "blastn":
+        if args.domain_marker_fasta is None:
+            raise ValueError("domain_mode=blastn 需提供 --domain-marker-fasta")
+        _check_file(args.domain_marker_fasta, "保守结构域 marker 库 FASTA")
+    else:
+        if args.domain_hmm is None:
+            raise ValueError("domain_mode=hmm 需提供 --domain-hmm")
+        _check_file(args.domain_hmm, "Pfam-A HMM 文件")
+    _check_file(args.hmmpress, "hmmpress 可执行文件")
     _check_file(args.mge_panel, "MGE 面板")
     _check_file(args.mrg_panel, "MRG 面板")
     pipeline.build_reference_db(vars(args))
@@ -331,9 +354,12 @@ def _handle_run(args: argparse.Namespace) -> None:
         (args.tax_marker_fasta, "分类标记序列库 FASTA"),
         (args.taxonomy, "分类映射 TSV"),
         (args.domain_marker_fasta, "保守结构域 marker FASTA"),
+        (args.domain_hmm, "Pfam-A HMM 文件"),
         (args.mge_panel, "MGE 面板 FASTA"),
         (args.mrg_panel, "MRG 面板 FASTA"),
         (args.blastx, "blastx 可执行文件"),
+        (args.hmmpress, "hmmpress 可执行文件"),
+        (args.hmmscan, "hmmscan 可执行文件"),
         (args.model, "证据权重配置"),
     )
     for path, label in optional_inputs:
@@ -392,6 +418,7 @@ def _handle_search(args: argparse.Namespace) -> None:
     _check_file(args.taxonomy_map, "分类学映射")
     _check_file(args.blastn, "blastn 可执行文件")
     _check_file(args.blastx, "blastx 可执行文件")
+    _check_file(args.hmmscan, "hmmscan 可执行文件")
     pipeline.dispatch_step("search", vars(args))
 
 

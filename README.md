@@ -16,7 +16,7 @@ python -m pip install -e .
 ```
 
 依赖：numpy、scipy、networkx、pytest（Python >= 3.10）；Biopython 不是运行依赖，代码不使用 Biopython。
-外部工具：`makeblastdb` 与 `blastn` 需可执行并位于 PATH，或分别通过 `build-db --makeblastdb`、`search --blastn` 指定路径；保守结构域库统一走 blastn 通路，不接入 hmmer/hmmsearch。
+外部工具：`makeblastdb`、`blastn` 需可执行并位于 PATH，或通过对应参数指定；保守结构域默认走 **Pfam-A HMM** 通路，需 `hmmpress`（建库）与 `hmmscan`（检索）可执行，可分别通过 `--hmmpress` / `--hmmscan` 指定。`--domain-mode blastn` 保留为 marker 代表序列的回退通路。
 
 ## 用法
 
@@ -27,12 +27,14 @@ extarg build-db --db refdb \
   --arg-fasta assets/arg_panel_env.fasta \
   --tax-marker-fasta assets/tax_marker_panel.fasta \
   --taxonomy ref/taxonomy.tsv \
-  --domain-marker-fasta assets/domain_marker_panel.fasta \
+  --domain-hmm assets/raw/domain/current_release/Pfam-A.hmm.gz \
   --mge-panel assets/mge_panel.fasta \
   --mrg-panel assets/panels/mrg_panel.fasta \
   --mrg-mode blastx \
   --threads 8
 ```
+
+`build-db` 会把 Pfam-A HMM 解压/复制为 `<db>/domain.hmm` 并执行 `hmmpress`，生成 `<db>/domain.hmm.h3{f,i,m,p}`；检索时 `hmmscan` 使用同一路径，因此 `.hmm` 与四个索引文件需同时保留。若只使用旧的 marker 代表序列通路，显式加 `--domain-mode blastn --domain-marker-fasta <fasta>`。
 
 ### 2. 一键运行
 
@@ -43,7 +45,7 @@ extarg run S1 \
   --arg-fasta assets/arg_panel_env.fasta \
   --tax-marker-fasta assets/tax_marker_panel.fasta \
   --taxonomy ref/taxonomy.tsv \
-  --domain-marker-fasta assets/domain_marker_panel.fasta \
+  --domain-hmm assets/raw/domain/current_release/Pfam-A.hmm.gz \
   --mge-panel assets/mge_panel.fasta \
   --mrg-panel assets/panels/mrg_panel.fasta \
   --mrg-mode blastx \
@@ -91,12 +93,14 @@ extarg status S1 --workdir out
 | 分类标记映射 | TSV | taxonomy.tsv，每行 `登录号<TAB>物种名`；由 RefSeq 16S + NCBI rankedlineage 自动生成 |
 | MGE 库面板 | FASTA | 头部：`>mge_type|source|name`，从公共数据库自行构建 |
 | MRG 蛋白面板 | FASTA | 头部：`>mrg_type|source|name`，`mrg_type` 取 `efflux`/`porin`/`regulator`/`modifier`/`other`；默认走 blastx，当前由 BacMet2 EXP 753 条蛋白序列归一化生成 |
-| 保守结构域库 | FASTA | 头部：`>source|domain_id|domain_name`，例如 `Pfam|PF00001|ABC_transporter`；本轮统一走 blastn |
+| 保守结构域 HMM 库 | HMMER3（`.hmm` / `.hmm.gz`） | 默认通路；`build-db --domain-hmm` 解压/复制并 `hmmpress`，`search` 对 contig 六框翻译 ORF 后 `hmmscan`，默认 `--cut_ga` |
+| 保守结构域 marker 库 | FASTA | 旧 blastn 回退；头部：`>source|domain_id|domain_name`；需显式 `--domain-mode blastn` |
+| Pfam 元数据 | TSV | `domain_metadata.tsv`，由 `Pfam-A.hmm.dat` 归一化生成，按去版本 Pfam accession 索引 |
 | weights.json | JSON | 证据权重配置；评分公式与阈值由实现阶段定义，不在骨架中硬编码 |
 
 tax 证据以完整七级分类为主，分类高阶域仅作为层级名称，不单独作为判定依据；蛋白保守结构域与分类高阶域是两类不同语义。
 
-`assets/sources.json` 记录各面板来源、版本、SHA256 与 provenance 状态；ARG 面板来自 CARD 4.0.2（verified），MRG 面板来自 BacMet2 EXP（downloaded，已接入 blastx），tax 面板来自 NCBI RefSeq Targeted Loci 16S rRNA（Archaea/Bacteria，fna+gbff）与 NCBI new_taxdump/rankedlineage（downloaded，`used_by=tax,taxonomy_map`）；`nucl_gb.accession2taxid.gz` 已登记 SHA256 作为税务原料来源。MGE/domain 仍为 smoke-test。`domain_kmers.tsv` 为旧 k-mer 路径占位，本轮 blastn 通路使用 `domain_marker_panel.fasta`。
+`assets/sources.json` 记录各面板来源、版本、SHA256 与 provenance 状态；ARG 面板来自 CARD 4.0.2（verified），MRG 面板来自 BacMet2 EXP（downloaded，已接入 blastx），tax 面板来自 NCBI RefSeq Targeted Loci 16S rRNA（Archaea/Bacteria，fna+gbff）与 NCBI new_taxdump/rankedlineage（downloaded，`used_by=tax,taxonomy_map`），MGE 面板来自 TnCentral（CC BY 4.0，ISfinder 可选且不可再分发）。保守结构域走 Pfam 39.0（CC0 1.0）：`domain_metadata.tsv` 由 `Pfam-A.hmm.dat` 生成（53275 条），HMM 检索使用 `Pfam-A.hmm.gz`；`domain_marker_panel.fasta` 仅保留为 `--domain-mode blastn` 的 legacy 回退。`domain_kmers.tsv` 为旧 k-mer 路径占位。
 
 ## 输出格式（落在 `<workdir>/<SAMPLE>/`）
 

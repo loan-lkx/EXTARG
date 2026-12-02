@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import hashlib
 import io
 import json
@@ -108,6 +109,59 @@ def load_card_categories(path: Path) -> dict[str, set[str]]:
         if dna_accession and family:
             result[dna_accession].add(family)
     return dict(result)
+
+
+def iter_pfam_dat(path: str | Path):
+    """惰性解析 Pfam-A.hmm.dat（Stockholm 元数据）；支持 .gz。"""
+    open_func = gzip.open if str(path).lower().endswith(".gz") else open
+    with open_func(path, "rt", encoding="utf-8", errors="replace") as handle:
+        fields: dict[str, str] = {}
+        for raw in handle:
+            line = raw.rstrip("\r\n")
+            if line.startswith("#=GF "):
+                tag, _, value = line[5:].partition(" ")
+                fields[tag.strip()] = value.strip()
+            elif line.strip() == "//":
+                if fields:
+                    yield fields
+                fields = {}
+        if fields:
+            yield fields
+
+
+def _pfam_ga_thresholds(value: str) -> tuple[str, str]:
+    """解析 GA 行的序列/结构域阈值，兼容 ``27; 27;`` 与 ``27.0 27.0;``。"""
+    values = re.findall(r"[-+]?\d+(?:\.\d+)?", value or "")
+    if not values:
+        return "none", "none"
+    if len(values) == 1:
+        return values[0], values[0]
+    return values[0], values[1]
+
+
+def pfam_dat_to_rows(path: str | Path) -> list[list[str]]:
+    """把 Pfam-A.hmm.dat 转为 domain_metadata TSV 行。"""
+    rows: list[list[str]] = []
+    for fields in iter_pfam_dat(path):
+        accession = fields.get("AC", "")
+        name = fields.get("ID", "")
+        if not accession or not name:
+            raise ValueError(f"Pfam .dat entry missing ID/AC: {fields!r}")
+        ga_sequence, ga_domain = _pfam_ga_thresholds(fields.get("GA", ""))
+        rows.append(
+            [
+                accession.split(".", 1)[0],
+                safe_header_field(name, keep_spaces=False),
+                safe_header_field(fields.get("TP", ""), keep_spaces=False) or "none",
+                safe_header_field(fields.get("CL", ""), keep_spaces=False) or "none",
+                ga_sequence,
+                ga_domain,
+                safe_header_field(fields.get("ML", ""), keep_spaces=False) or "none",
+                safe_header_field(accession, keep_spaces=False),
+                safe_header_field(fields.get("DE", ""), keep_spaces=True) or "none",
+            ]
+        )
+    return rows
 
 
 def safe_header_field(value: str, *, keep_spaces: bool) -> str:
@@ -701,6 +755,23 @@ def normalize_panel(panel: dict, root: Path, out_dir: Path) -> dict:
             report["record_count"] = len(canonical_rows)
             return report
         raise ValueError(f"unsupported panel kind: {kind}")
+    if panel.get("transform") == "pfam_hmm_dat":
+        if kind != "tsv":
+            raise ValueError("pfam_hmm_dat supports only tsv targets")
+        if len(source_paths) != 1:
+            raise ValueError("pfam_hmm_dat expects exactly one metadata input")
+        rows = pfam_dat_to_rows(source_paths[0])
+        canonical_rows = canonical_tsv(
+            rows, fields, bool(panel.get("has_header", False)), panel.get("key_fields")
+        )
+        write_text(target, render_tsv(canonical_rows))
+        return {
+            "id": panel["id"],
+            "kind": kind,
+            "path": relative_path(target, root),
+            "record_count": len(canonical_rows),
+            "sources": [relative_path(path, root) for path in source_paths],
+        }
     if kind == "fasta":
         records: list[tuple[str, str]] = []
         for path in source_paths:

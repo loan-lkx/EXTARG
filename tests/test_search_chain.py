@@ -103,6 +103,7 @@ def _params(tmp_path: Path, **overrides: object) -> dict[str, object]:
         "db": tmp_path / "db",
         "threads": 1,
         "taxonomy_map": mapping,
+        "domain_mode": "blastn",
     }
     params.update(overrides)
     return params
@@ -157,6 +158,37 @@ def test_search_step_empty_blast_output_writes_empty_tables(
     hits_dir = params["run_dir"] / "hits"
     for loader, name in zip(_LOADERS, _HIT_NAMES):
         assert loader(hits_dir / f"{name}_hits.tsv") == []
+
+
+def test_search_step_routes_domain_hmm(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """domain_mode=hmm 时调用 search_domain_hmm 并写出 DomainHit。"""
+    params = _params(tmp_path, domain_mode="hmm", domain_min_orf_aa=12)
+    _write_contigs(params["run_dir"] / "contigs.fasta")
+    _patch_searches(monkeypatch, _rows_by_name())
+    captured: dict[str, object] = {}
+
+    def fake_hmm(query, database, **kwargs):
+        captured["query"] = Path(query)
+        captured["database"] = Path(database)
+        captured["kwargs"] = kwargs
+        return [
+            DomainHit(
+                "c1", "PF00001", "ABC transporter", DomainSource.PFAM, 5, 50, 1e-12, 60.0
+            )
+        ]
+
+    monkeypatch.setattr(domain, "search_domain_hmm", fake_hmm)
+    assert pipeline.dispatch_step("search", params) == "executed"
+    assert captured["database"] == params["db"] / "domain.hmm"
+    assert captured["kwargs"]["min_orf_aa"] == 12
+    hits = domain.load_domain_hits(params["run_dir"] / "hits" / "domain_hits.tsv")
+    assert hits == [
+        DomainHit(
+            "c1", "PF00001", "ABC transporter", DomainSource.PFAM, 5, 50, 1e-12, 60.0
+        )
+    ]
 
 
 def test_search_step_respects_disabled_libraries(

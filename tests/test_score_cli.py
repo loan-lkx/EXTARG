@@ -240,6 +240,8 @@ def test_end_to_end_build_probe_mine_search_evidence_score_report(
                 str(taxonomy_map),
                 "--domain-marker-fasta",
                 str(inputs["domain_markers"]),
+                "--domain-mode",
+                "blastn",
                 "--mge-panel",
                 str(inputs["mge"]),
                 "--mrg-panel",
@@ -292,6 +294,8 @@ def test_end_to_end_build_probe_mine_search_evidence_score_report(
                 str(contigs),
                 "--taxonomy-map",
                 str(taxonomy_map),
+                "--domain-mode",
+                "blastn",
             ]
         )
         == 0

@@ -146,6 +146,62 @@ def test_normalize_and_validate_all_panel_kinds(tmp_path):
     assert len(checksums.splitlines()) == 6
 
 
+def test_pfam_dat_metadata_panel_normalize_and_validate(tmp_path):
+    write_text(
+        tmp_path / "assets/raw/pfam.dat",
+        "# STOCKHOLM 1.0\n"
+        "#=GF ID   7tm_2\n"
+        "#=GF AC   PF00002.25\n"
+        "#=GF DE   Hormone receptor domain\n"
+        "#=GF GA   20.0; 21.5;\n"
+        "#=GF TP   Family\n"
+        "#=GF ML   120\n"
+        "//\n"
+        "# STOCKHOLM 1.0\n"
+        "#=GF ID   7tm_1\n"
+        "#=GF AC   PF00001.24\n"
+        "#=GF DE   7 transmembrane receptor (rhodopsin family)\n"
+        "#=GF GA   21; 21;\n"
+        "#=GF TP   Domain\n"
+        "#=GF ML   350\n"
+        "#=GF CL   GPCR_A\n"
+        "//\n",
+    )
+    config_path = make_config(
+        tmp_path,
+        [
+            panel(
+                "domain_metadata",
+                "tsv",
+                "domain_metadata.tsv",
+                [
+                    "domain_id",
+                    "domain_name",
+                    "domain_type",
+                    "clan_id",
+                    "ga_sequence",
+                    "ga_domain",
+                    "model_length",
+                    "pfam_accession",
+                    "description",
+                ],
+                "assets/raw/pfam.dat",
+                transform="pfam_hmm_dat",
+                key_fields=["domain_id"],
+            )
+        ],
+    )
+    assert build_assets.main(["--config", str(config_path), "normalize", "--out", "assets/panels"]) == 0
+    assert build_assets.main(["--config", str(config_path), "validate", "--out", "assets/panels", "--manifest", "assets/manifest.json"]) == 0
+    rows = (tmp_path / "assets/panels/domain_metadata.tsv").read_text(encoding="utf-8").splitlines()
+    assert rows == [
+        "PF00001\t7tm_1\tDomain\tGPCR_A\t21\t21\t350\tPF00001.24\t7 transmembrane receptor (rhodopsin family)",
+        "PF00002\t7tm_2\tFamily\tnone\t20.0\t21.5\t120\tPF00002.25\tHormone receptor domain",
+    ]
+    manifest = json.loads((tmp_path / "assets/manifest.json").read_text(encoding="utf-8"))
+    assert manifest["panels"][0]["record_count"] == 2
+
+
 def test_normalize_rejects_invalid_enum(tmp_path, capsys):
     write_text(tmp_path / "assets/raw/mge.fasta", ">unknown|source|name\nACGT\n")
     config_path = make_config(
