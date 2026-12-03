@@ -15,7 +15,7 @@
 - `seeds/` 进度：**6/6 全部闭环，已完成代码规范化，交付就绪**（`index.py`、`probe.py`、`filter.py`、`coverage.py`、`export.py`、`build.py`）。
 - `assemble/` 已闭环：模块文件为 4 个（`contigs.py`、`graph.py`、`pathex.py`、`walk.py`）；de Bruijn 建图/低覆盖 tip 修剪/bubble 合并与歧义保留、路径打分与选择、seed 双向延伸、邻域截断与 FASTA/JSON 质检写出均已接入 pipeline。
 - `evidence/` 进度：**7/7 全部闭环**（`arg.py`、`abundance.py`、`mge.py`、`mrg.py`、`taxonomy.py`、`domain.py`、`synteny.py` 均已交付就绪）。
-- 测试用例数（当前口径）：`python -m pytest -q` → **376 passed**（2026-12-03 真实 HMMER 冒烟与 domtblout 解析修正后复测；早期 215/243/341/348/350/355/356/358 等口径见下方历史记录）。
+- 测试用例数（当前口径）：`python -m pytest -q` → **381 passed**（2026-12-03 ARG/MGE/MRG Pfam 开发子集后复测；早期 215/243/341/348/350/355/356/358/376 等口径见下方历史记录）。
   - 本轮新增 `tests/test_hmmer.py` 与 `tests/test_domain_hmm.py`，并扩展 `test_asset_build.py`、`test_cli_search.py`、`test_search_chain.py`、`test_score_cli.py`；下方 215 项分解表仅覆盖早期基线。
    - 备忘口径曾写“53 个新增测试”，已按实际收集结果修正；上方分解表仅覆盖早期 215 项，后续新增 `test_pipeline_dispatch.py`、`test_evidence_io.py`、`test_adapter.py`、`test_blast_commands.py`、`test_cli_evidence_status.py` 共 28 项，合计 243；恢复工作时以实际运行结果为准。
    - 本轮新增 `test_search_chain.py`、`test_cli_search.py` 共 27 项；search 阶段 `python -m pytest -q` → 270 passed（2026-11-28 复测）。
@@ -26,7 +26,7 @@
 - 已完成记录：`evidence.arg.call_arg_family` 已落地并接入 score 出口；`attribution_result.tsv` 与 `result.json` 的 `arg_family` / `arg_allele` 给出真实判定，阈值与面板口径见 §16。
 - 已完成记录：`features.py` 特征提取、`model.py` PAVA isotonic 校准、`confidence.py` 三级分档与验证集接入均已落地，sklearn 为可选依赖，缺失时回退纯 Python 等距回归，无验证集时降级启发式。
 - 已完成记录：`classify_mobility` 与 `decide_replicon` 已落地为真实规则实现；`attribution_result.tsv` / `result.json` 已增加 `mobility_level`、`mobility_evidence`、`replicon_type`、`replicon_confidence`。
-- 已完成记录：`call_arg_family`、`mobility` / `replicon` 判定、置信度标定均已落地；当前以 Pfam-A HMM 阶段 376 passed/46 模块为准（桩数为真实 `raise NotImplementedError` 语句口径；`common/hmmer.py` 为新增模块）。
+- 已完成记录：`call_arg_family`、`mobility` / `replicon` 判定、置信度标定均已落地；当前以 ARG/MGE/MRG Pfam 开发子集阶段 **381 passed/47 模块**为准（桩数为真实 `raise NotImplementedError` 语句口径；`common/hmmer.py`、`common/pfam.py` 为新增模块）。
 - 已完成记录：`graph.py` 建图与修图、`pathex.py` 路径打分与选择、`walk.py` seed 延伸与邻域提取、`contigs.py` 写出与质检均已实现，并经 pipeline 的 `mine → assemble → search` 接线。
 - 本轮备注：只补 assemble 局部组装链路与 pipeline 接线，不改画像、置信度标定、归属判定与 report 渲染；仅对召回 seed 位点做局部双向延伸，非全样本组装。
 - 保留语义与边界记录：`DomainCall`（分类域）vs `DomainHit`（蛋白保守结构域）；MRG 旧桩（金属抗性共选择）vs 新画像（辅助耐药基因）；`seeds.recruit` / `readchannel` / `panel` 与 evidence 旧接口桩按计划保留。
@@ -124,7 +124,7 @@
 
 - `pyproject.toml`：`requires-python = ">=3.10"`，依赖为 `numpy`、`scipy`、`networkx`、`pytest`（不含 `biopython`）。
 - 已执行过 `pip install -e .`；本地 Python 3.10.7。
-- 最后一次完整验证：`python -m pytest -q` → `376 passed`（2026-12-03，真实 HMMER 冒烟与 domtblout 解析修正后复测；Windows 与 WSL Ubuntu-24.04 均为 376 passed；清理 `__pycache__`/`.pytest_cache`）。
+- 最后一次完整验证：`python -m pytest -q` → `381 passed`（2026-12-03，ARG/MGE/MRG Pfam 开发子集后复测；Windows 与 WSL Ubuntu-24.04 均为 381 passed；清理 `__pycache__`/`.pytest_cache`）。
 - 每次收尾清理 `__pycache__` 与 `.pytest_cache`。
 - 当前目录是 git 仓库；用户未明确要求时不要 commit。
 
@@ -414,4 +414,16 @@ run_dir/
 - 回归测试：`tests/test_hmmer.py` 夹具改为空白分隔真实格式，新增 `test_parse_domtblout_real_whitespace_format`（覆盖多词描述与字段切分）。
 - 冒烟证据：抽 3 条 Pfam HMM → `hmmpress` → `hmmemit -c` 造共识蛋白 → 反向翻译成 contig → `search_domain_hmm` 得到 3 hits（PF51254 1–423、PF26733 1–366、PF10417 1–123），坐标映射与 accession 去版本号正确。
 - 验收：Windows `python -m pytest -q` → **376 passed**；WSL Ubuntu-24.04 `pytest -q` → **376 passed**；HMMER 真实工具链可用；46 模块、27 桩不变。
-- 边界：仅抽取 3 条 HMM 做正对照，尚未对全 Pfam（53275 条，解压 3.6GB）做 `hmmpress` + 全链路；全库索引体积与耗时待测；BLAST+/HMMER 仍是外部依赖。
+- 全库实测（2026-12-03，WSL ext4）：全 Pfam 53275 条 `hmmpress` 用时 2m21s，产物约 7.5GB（domain.hmm 3.4G + h3m 1.5G + h3p 1.7G + h3f 858M + h3i 5.1M）；全库 `hmmscan` 正对照 3 ORF 得 3 hits，**峰值 RSS 仅约 68MB**，单线程约 1m45s（约 35s/ORF）——内存不是瓶颈，**耗时/CPU 才是规模问题**。
+- 管线端到端（2026-12-03，WSL ext4，候选 1）：`--db ~/extarg_db` 复用已 press 的 `domain.hmm`，`build-db` 自动跳过 domain 重建、仅建其余四库（6.9s）；`extarg search S1` 五类检索全跑（约 36.7s），`hits/domain_hits.tsv` 正确写出 3 条（PF51254 1–423、PF26733 1–366、PF10417 1–123），其余四类为空表仅表头。证明 CLI→参数→HMM→domtblout 解析→落表在全库条件下无隐藏边界 bug。运行目录 `~/extarg_run/S1`、库 `~/extarg_db`。
+- 边界：尚未用全库对真实样本跑 evidence/score/report；大规模 hmmscan 仍需 `--cpu` 批量/pyhmmer 或课题组服务器；BLAST+/HMMER 仍是外部依赖。
+
+## 26. 本轮备注（ARG/MGE/MRG 的 Pfam 开发子集，2026-12-03）
+
+- 范围澄清：**只有 domain 证据通道使用 Pfam**；ARG/MGE/MRG/tax 各自走独立库（CARD/MGE/MRG 蛋白/16S marker），因此不存在“tax 的 Pfam 子集”。子集只替代 domain 通道，最终结果仍用全 Pfam。
+- 选取规则：`extarg/common/pfam.py` 对 `assets/panels/domain_metadata.tsv`（Pfam 39.0，53275 条）按四类关键词正则高召回筛选并取并集、按去版本 accession 去重。类别：`MGE_mobility`（转座/整合/重组/接合/质粒等）、`ARG_enzyme`（β-内酰胺酶/氨基糖苷/乙酰转移酶/四环素/大环内酯等）、`MRG_transport`（外排/ABC/MFS/RND/孔蛋白/渗透酶等）、`MRG_regulator`（TetR/LysR/AraC/GntR/MarR/双组分等）。关键词只命中真实 Pfam 模型，相对全库仅可能漏检，不会引入伪造模型。
+- 新增/改动：`extarg/common/pfam.py`（选取、HMM 记录流式抽取、`.hmm.gz` 透明读取、manifest 写出）、`scripts/build_pfam_subset.py`（CLI，生成子集并可选 `hmmpress`）、`tests/test_pfam_subset.py`（5 项：版本去重、分类选取、去重排序、plain/gzip 抽取、manifest）。
+- 生成结果（WSL ext4）：`~/extarg_db/pfam_arg_mge.hmm` 选中 **725** 条（MGE 309、ARG 122、MRG 转运 256、调控 38）；`real 0m30.1s`（含 `hmmpress`）；文件 58M + 索引 h3f 13M / h3i 59K / h3m 24M / h3p 28M；清单 `~/extarg_db/pfam_arg_mge_accessions.tsv`（accession/name/category/description，可审计）。
+- 验证：从全库抽 4 个跨类模型（PF00589 Phage_integrase、PF00144 Beta-lactamase、PF00664 ABC_membrane、PF00440 TetR_N）→ `hmmemit -c` 共识 → 反向翻译 → 对子集 `hmmscan`，4 个预期模型全部命中；额外 PF13354 为 β-内酰胺酶相关真实模型，属合理交叉命中。
+- 验收：Windows `python -m pytest -q` → **381 passed**；WSL Ubuntu-24.04 → **381 passed**；47 模块、27 桩不变。
+- 边界：子集仅用于本地快速迭代，不用于最终结论；720 级别子集仍高于“单测级”，后续可再加更小的 smoke 子集；`assets/` 仍被 `.gitignore` 忽略，生成的 HMM/索引与清单位于 `~/extarg_db`。
