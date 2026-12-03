@@ -49,7 +49,7 @@
 
 ## 3. 模块完成度清单
 
-### common/（6/6 已闭环）
+### common/（7/7 已闭环）
 
 - [x] `journal.py` — 断点续跑、确定性时间戳
 - [x] `fastx.py` — 双端质控整对丢弃
@@ -57,6 +57,7 @@
 - [x] `sampling.py` — 分层采样、代表性分数
 - [x] `blast.py` — tabular 解析、E-value 过滤
 - [x] `hmmer.py` — `HmmerRunner`、hmmpress/hmmscan 调用、domtblout 解析与索引校验
+- [x] `pfam.py` — Pfam 开发子集选取、HMM 流式抽取、accession 清单
 
 补充：`extarg/pipeline.py` 已对齐 journal 接口；`tests/test_skeleton.py` 的 2 个基础导入/帮助用例保留并通过。
 
@@ -109,14 +110,14 @@
 
 收到该指令后必须按顺序执行：
 
-1. 读取 `EXTARG_CONTEXT.md`、`EXTARG_CHANGELOG.md` 与 `EXTARG_SNAPSHOT.html`。
+1. 读取 `EXTARG_CONTEXT.md`、`EXTARG_CHANGELOG.md`、`EXTARG_SNAPSHOT.html` 与 `EXTARG_VALIDATION.md`。
 2. 核对真实项目状态：运行 `python -m pytest -q`，统计 `extarg` 模块数与 `raise NotImplementedError` 数量，并检查资产面板、产物契约和 git 状态是否与文档口径一致。
 3. 对比文档口径与真实结果；若发现不一致，先如实列出差异，**不要擅自更新** `EXTARG_CONTEXT.md` / `EXTARG_SNAPSHOT.html` / `EXTARG_CHANGELOG.md`，先询问用户是否需要更新。
 4. 只有用户明确确认后，才同步更新相关文档，并按 §7.2 输出改动总结。
 
 ## 5. 文档说明
 
-本文件仅作状态备忘录，不包含任何代码实现。每完成一个模块后更新对应清单状态。有实质改动的溯源记录见 `EXTARG_CHANGELOG.md`；静态分享快照见 `EXTARG_SNAPSHOT.html`。三者的分工见 `EXTARG_CHANGELOG.md` 顶部。
+本文件仅作状态备忘录，不包含任何代码实现。每完成一个模块后更新对应清单状态。有实质改动的溯源记录见 `EXTARG_CHANGELOG.md`；静态分享快照见 `EXTARG_SNAPSHOT.html`；真实运行与复现证据见 `EXTARG_VALIDATION.md`。三者的分工见 `EXTARG_CHANGELOG.md` 顶部。
 
 ## 6. 关键实现细节备忘（补充）
 
@@ -351,11 +352,11 @@ run_dir/
 - CLI / README：`pipeline` / `run` 新增 `--no-assemble`（默认开启），`assemble` 子命令支持 `--kmer-size` / `--min-coverage` / `--neighborhood-size`；术语 EXTARG / `extarg`，明确局部邻域组装。
 - 验收记录：新增 `tests/test_assemble_pipeline.py` 并扩展 graph/pathex/walk/contigs/pipeline 测试；`python -m pytest -q` → **341 passed**；45 个模块（含 `extarg` 根包）导入通过；`raise NotImplementedError` 当前为 33，assemble 四模块已无桩；`assemble --help` / `run --help` 已核对；缓存清理后复测同数。
 
-## 20. 历史快照口径（2026-11-30；最新见 §24）
+## 20. 历史快照口径（2026-11-30；最新见 §26）
 
-- 2026-11-30 快照：阶段为 P2 assemble 完成 + 资产面板基线 + BacMet2 蛋白面板与 blastx 通路；当时验证口径 356 passed / 45 模块 / 27 桩。`EXTARG_SNAPSHOT.html` 已同步到 2026-12-02 的 375 passed / 46 模块 / Pfam-A HMM 口径。
+- 2026-11-30 快照：阶段为 P2 assemble 完成 + 资产面板基线 + BacMet2 蛋白面板与 blastx 通路；当时验证口径 356 passed / 45 模块 / 27 桩。`EXTARG_SNAPSHOT.html` 已同步到 2026-12-03 的 381 passed / 47 模块 / HMMER 实跑与 Pfam 开发子集口径。
 - 快照明确记录：局部 `contigs.fasta`、`assembly_report.json`、合并查询 `search_queries.fasta`；不写 `graph.gfa`，不做全局宏基因组组装。
-- 快照新增资产口径：7 个面板通过 `normalize` / `validate`，ARG 面板 6059 条，MRG 面板 753 条，tax marker/taxonomy_map 由 RefSeq 16S（Archaea 1160 + Bacteria 26888）+ rankedlineage 生成共 28048 条；CARD 来源为 `verified`，BacMet2 EXP 与 NCBI tax 原始数据为 `downloaded` 且已接入对应面板；MGE/domain 面板当时仍为 `smoke-test`（历史口径，最新见 §24）。
+- 快照新增资产口径：7 个面板通过 `normalize` / `validate`，ARG 面板 6059 条，MRG 面板 753 条，tax marker/taxonomy_map 由 RefSeq 16S（Archaea 1160 + Bacteria 26888）+ rankedlineage 生成共 28048 条；CARD 来源为 `verified`，BacMet2 EXP 与 NCBI tax 原始数据为 `downloaded` 且已接入对应面板；MGE/domain 面板当时仍为 `smoke-test`（历史口径，最新见 §24/§26）。
 - 快照保留边界：seeds 旧接口、evidence 旧接口、sampling/blast 等历史桩不承诺清零；`--no-assemble` 回退原始 `queries.fasta`；`result.json` 通过 `score_fields` 复制 score 结论，不重新判定。
 - 有实质改动的记录见 `EXTARG_CHANGELOG.md`；恢复会话时按 §4 核对一致性后再询问是否更新。
 
@@ -403,7 +404,7 @@ run_dir/
 - 真实 Pfam 39.0 数据：`Pfam-A.hmm.gz` 658,389,433 B，解压 3,647,010,479 B，53275 条 HMMER3 记录；`.dat.gz` 解压 8,477,136 B；`.hmm` 与 `.dat` 的 AC/ID/ACC/NAME 双向差集为 0。`domain_metadata.tsv` normalize/validate 通过，53275 条。
 - 资产目录整理：删除根目录 88 字节占位 FASTA/TSV（`arg_panel_env.fasta`、`mge_panel.fasta`、`mrg_panel.fasta`、`tax_marker_panel.fasta`、`domain_marker_panel.fasta`、`domain_kmers.tsv`）；真实面板统一保留在 `assets/panels/`，根目录只保留 `sources.json`、`manifest.json`、`checksums.sha256`、`raw/` 与 `panels/`。`assets/` 仍被 `.gitignore` 忽略。
 - 验收：`python -m pytest -q` → **375 passed**；`normalize` / `validate` 8 个面板通过，`domain_metadata.tsv` 53275 条；`python -m compileall -q extarg scripts tests` 通过。
-- 边界：本机未安装 HMMER（`hmmpress`/`hmmscan` 不在 PATH，`pyhmmer` 未安装），Pfam HMM 建库/检索尚未做真实端到端实跑；HMM 索引与 `<db>/domain.hmm` 合计体积较大，发布策略待定。
+- 边界（历史，已被 §25/§26 更新）：当时本机未安装 HMMER（`hmmpress`/`hmmscan` 不在 PATH，`pyhmmer` 未安装），Pfam HMM 建库/检索尚未做真实端到端实跑；HMM 索引与 `<db>/domain.hmm` 合计体积较大，发布策略待定。2026-12-03 已在 WSL 实跑全 Pfam 与开发子集。
 - 关联：`EXTARG_CHANGELOG.md` 2026-12-02 条目、`assets/sources.json`、`assets/panels/domain_metadata.tsv`、`tests/test_hmmer.py`、`tests/test_domain_hmm.py`。
 - 提交：`8db292c feat(domain): 接入Pfam-A HMM结构域通路，保留blastn回退`。
 
@@ -426,4 +427,5 @@ run_dir/
 - 生成结果（WSL ext4）：`~/extarg_db/pfam_arg_mge.hmm` 选中 **725** 条（MGE 309、ARG 122、MRG 转运 256、调控 38）；`real 0m30.1s`（含 `hmmpress`）；文件 58M + 索引 h3f 13M / h3i 59K / h3m 24M / h3p 28M；清单 `~/extarg_db/pfam_arg_mge_accessions.tsv`（accession/name/category/description，可审计）。
 - 验证：从全库抽 4 个跨类模型（PF00589 Phage_integrase、PF00144 Beta-lactamase、PF00664 ABC_membrane、PF00440 TetR_N）→ `hmmemit -c` 共识 → 反向翻译 → 对子集 `hmmscan`，4 个预期模型全部命中；额外 PF13354 为 β-内酰胺酶相关真实模型，属合理交叉命中。
 - 验收：Windows `python -m pytest -q` → **381 passed**；WSL Ubuntu-24.04 → **381 passed**；47 模块、27 桩不变。
+- 文档同步：`EXTARG_SNAPSHOT.html` 已同步到 2026-12-03 的 381 passed / 47 模块 / HMMER 实跑 / 725 条开发子集口径；新增 `EXTARG_VALIDATION.md` 固化环境、命令、原始结果、解释与可删除/可重建产物；§20 历史快照条目已指向本节。
 - 边界：子集仅用于本地快速迭代，不用于最终结论；720 级别子集仍高于“单测级”，后续可再加更小的 smoke 子集；`assets/` 仍被 `.gitignore` 忽略，生成的 HMM/索引与清单位于 `~/extarg_db`。

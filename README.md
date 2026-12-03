@@ -4,19 +4,28 @@ EXTARG（EXTreme-environment ARG locus attribution toolkit）是面向极端环�
 
 工具采用种子引导邻域组装的技术范式：以 ARG 库提取的种子为锚点抓取侧翼读段并组装局部邻域，再融合 ARG 身份校验、复制子丰度，以及可移动遗传元件（MGE）、辅助耐药基因（MRG）、分类注释、保守结构域四类独立证据，输出内源背景基因或获得性可移动基因的判定、宿主物种、染色体/质粒倾向与独立标定的归属置信。上游独立检索通道共五套库：ARG 库、MGE 库、MRG 库、分类标记序列库、保守结构域库；ARG 库同时承担探针提取与 ARG 比对校验，其余四类库只负责各自维度的证据检索，不参与探针生成。
 
-当前版本已完成 `common/`、`seeds/`、`assemble/`、`evidence/` 的画像、过滤与打分核心算法闭环，流程调度、证据 I/O 层、五类上游检索产出链路、`score/` 证据融合/ARG 归属/置信汇总与 `report/` 渲染层；`probe` / `mine` 已接通 seeds 主链路入口，`pipeline` 可从 build-db 一键跑到 report；`report/` 只格式化既有 score 产物，不重算置信或新增判定。
+当前版本已完成 `common/`、`seeds/`、`assemble/`、`evidence/` 的画像、过滤与打分核心算法闭环，流程调度、证据 I/O 层、五类上游检索产出链路、`score/` 证据融合/ARG 归属/置信汇总与 `report/` 渲染层；`probe` / `mine` 已接通 seeds 主链路入口，`pipeline` 可从 build-db 一键跑到 report；`report/` 只格式化既有 score 产物，不重算置信或新增判定。当前已在 WSL2 上用 HMMER 3.4 + Pfam 39.0 完成全库 `hmmpress`、全库 `hmmscan` 与 `build-db → search` 正对照端到端验证，验证证据见 [`EXTARG_VALIDATION.md`](EXTARG_VALIDATION.md)。
 
 > 工具定名 EXTARG（EXTreme-environment ARG locus attribution toolkit）；CLI 入口为 `extarg`。
 
 ## 安装
 
 ```bash
+# Windows
 cd D:\bioinfo\EXTARG
+python -m pip install -e .
+
+# WSL / Linux（推荐用于 HMMER/BLAST 实跑）
+cd /mnt/d/bioinfo/EXTARG
+python3 -m venv ~/venvs/extarg
+source ~/venvs/extarg/bin/activate
 python -m pip install -e .
 ```
 
+WSL 下 venv 建议放在 ext4（如 `~/venvs/extarg`），不要放在 `/mnt/d`；否则可能出现 pip bootstrap 残缺或 PEP 668 `externally-managed-environment`。
+
 依赖：numpy、scipy、networkx、pytest（Python >= 3.10）；Biopython 不是运行依赖，代码不使用 Biopython。
-外部工具：`makeblastdb`、`blastn`、`blastx` 需可执行并位于 PATH，或通过对应参数指定；保守结构域默认走 **Pfam-A HMM** 通路，需 `hmmpress`（建库）与 `hmmscan`（检索）可执行，可分别通过 `--hmmpress` / `--hmmscan` 指定。`--domain-mode blastn` 保留为 marker 代表序列的回退通路。
+外部工具：`makeblastdb`、`blastn`、`blastx` 需可执行并位于 PATH，或通过对应参数指定；保守结构域默认走 **Pfam-A HMM** 通路，需 `hmmpress`（建库）与 `hmmscan`（检索）可执行，可分别通过 `--hmmpress` / `--hmmscan` 指定。`--domain-mode blastn` 保留为 marker 代表序列的回退通路。本次实跑版本：HMMER 3.4、BLAST+ 2.12.0+（WSL）/ 2.17.0+（Windows）、Pfam 39.0。
 
 ## 用法
 
@@ -34,7 +43,22 @@ extarg build-db --db refdb \
   --threads 8
 ```
 
-`build-db` 会把 Pfam-A HMM 解压/复制为 `<db>/domain.hmm` 并执行 `hmmpress`，生成 `<db>/domain.hmm.h3{f,i,m,p}`；检索时 `hmmscan` 使用同一路径，因此 `.hmm` 与四个索引文件需同时保留。若只使用旧的 marker 代表序列通路，显式加 `--domain-mode blastn --domain-marker-fasta <fasta>`。
+`build-db` 会把 Pfam-A HMM 解压/复制为 `<db>/domain.hmm` 并执行 `hmmpress`，生成 `<db>/domain.hmm.h3{f,i,m,p}`；检索时 `hmmscan` 使用同一路径，因此 `.hmm` 与四个索引文件需同时保留。若只使用旧的 marker 代表序列通路，显式加 `--domain-mode blastn --domain-marker-fasta <fasta>`。全 Pfam 建库实测约 2m21s、产物约 7.5GB。
+
+### 1.1 开发用 Pfam 子集（可选）
+
+本地开发/回归可使用 725 条 ARG/MGE/MRG 相关 Pfam 子集，缩短建库与扫描时间；该子集**只替代 domain 证据通道**，ARG/MGE/MRG/tax 仍走各自独立库，最终论文结论仍应使用全 Pfam。
+
+```bash
+python scripts/build_pfam_subset.py \
+  --metadata assets/panels/domain_metadata.tsv \
+  --full-hmm assets/raw/domain/current_release/Pfam-A.hmm.gz \
+  --output ~/extarg_db/pfam_arg_mge.hmm \
+  --manifest ~/extarg_db/pfam_arg_mge_accessions.tsv \
+  --hmmpress hmmpress
+```
+
+实测选中 725 条（MGE 309、ARG 122、MRG 转运 256、调控 38），生成并 press 约 30s，产物约 123MB；选取规则与验证结果见 [`EXTARG_VALIDATION.md`](EXTARG_VALIDATION.md) §7。
 
 ### 2. 一键运行
 
@@ -153,14 +177,19 @@ JSON 字段均为 EXTARG 自有命名，`score/` 产物由 `extarg/score/` 定�
 extarg/
   cli.py                 命令行入口
   pipeline.py            流程编排与断点续跑
-  common/                序列 IO、k-mer、抽样、比对、状态日志
+  common/                序列 IO、k-mer、抽样、比对、状态日志、HMMER、Pfam 子集
   seeds/                 面板、探针、读段直检、招募
   assemble/              局部图、路径消解、延伸、contig
   evidence/              ARG/丰度/MGE/MRG/分类注释/保守结构域/共定位
   score/                 特征、评分、归属、置信
   report/                JSON 结构、SVG、HTML
 assets/                   来源配置、原始数据、归一化面板与校验清单
+scripts/                  资产归一化、Pfam 开发子集构建
 tests/                    内嵌单元、链路与端到端测试
+EXTARG_CONTEXT.md         当前状态、模块清单与恢复口径
+EXTARG_VALIDATION.md      环境、命令、原始结果与复现边界
+EXTARG_CHANGELOG.md       逐轮变更时间线（gitignore）
+EXTARG_SNAPSHOT.html      静态状态快照（gitignore）
 ```
 
 ## 测试
@@ -168,3 +197,9 @@ tests/                    内嵌单元、链路与端到端测试
 ```bash
 python -m pytest -q
 ```
+
+当前基线（2026-12-03）：Windows 与 WSL Ubuntu-24.04 均为 **381 passed**；47 个模块、27 处 `raise NotImplementedError` 护栏。
+
+## 验证记录
+
+环境、HMMER 冒烟、全 Pfam 建库/扫描、管线端到端、725 条开发子集及 6-hit 交叉命中解释，见 [`EXTARG_VALIDATION.md`](EXTARG_VALIDATION.md)。
