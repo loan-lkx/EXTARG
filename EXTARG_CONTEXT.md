@@ -15,7 +15,7 @@
 - `seeds/` 进度：**6/6 全部闭环，已完成代码规范化，交付就绪**（`index.py`、`probe.py`、`filter.py`、`coverage.py`、`export.py`、`build.py`）。
 - `assemble/` 已闭环：模块文件为 4 个（`contigs.py`、`graph.py`、`pathex.py`、`walk.py`）；de Bruijn 建图/低覆盖 tip 修剪/bubble 合并与歧义保留、路径打分与选择、seed 双向延伸、邻域截断与 FASTA/JSON 质检写出均已接入 pipeline。
 - `evidence/` 进度：**7/7 全部闭环**（`arg.py`、`abundance.py`、`mge.py`、`mrg.py`、`taxonomy.py`、`domain.py`、`synteny.py` 均已交付就绪）。
-- 测试用例数（当前口径）：`python -m pytest -q` → **375 passed**（2026-12-02 Pfam-A HMM 路线接入后复测；早期 215/243/341/348/350/355/356/358 等口径见下方历史记录）。
+- 测试用例数（当前口径）：`python -m pytest -q` → **376 passed**（2026-12-03 真实 HMMER 冒烟与 domtblout 解析修正后复测；早期 215/243/341/348/350/355/356/358 等口径见下方历史记录）。
   - 本轮新增 `tests/test_hmmer.py` 与 `tests/test_domain_hmm.py`，并扩展 `test_asset_build.py`、`test_cli_search.py`、`test_search_chain.py`、`test_score_cli.py`；下方 215 项分解表仅覆盖早期基线。
    - 备忘口径曾写“53 个新增测试”，已按实际收集结果修正；上方分解表仅覆盖早期 215 项，后续新增 `test_pipeline_dispatch.py`、`test_evidence_io.py`、`test_adapter.py`、`test_blast_commands.py`、`test_cli_evidence_status.py` 共 28 项，合计 243；恢复工作时以实际运行结果为准。
    - 本轮新增 `test_search_chain.py`、`test_cli_search.py` 共 27 项；search 阶段 `python -m pytest -q` → 270 passed（2026-11-28 复测）。
@@ -26,7 +26,7 @@
 - 已完成记录：`evidence.arg.call_arg_family` 已落地并接入 score 出口；`attribution_result.tsv` 与 `result.json` 的 `arg_family` / `arg_allele` 给出真实判定，阈值与面板口径见 §16。
 - 已完成记录：`features.py` 特征提取、`model.py` PAVA isotonic 校准、`confidence.py` 三级分档与验证集接入均已落地，sklearn 为可选依赖，缺失时回退纯 Python 等距回归，无验证集时降级启发式。
 - 已完成记录：`classify_mobility` 与 `decide_replicon` 已落地为真实规则实现；`attribution_result.tsv` / `result.json` 已增加 `mobility_level`、`mobility_evidence`、`replicon_type`、`replicon_confidence`。
-- 已完成记录：`call_arg_family`、`mobility` / `replicon` 判定、置信度标定均已落地；当前以 Pfam-A HMM 阶段 375 passed/46 模块为准（桩数为真实 `raise NotImplementedError` 语句口径；`common/hmmer.py` 为新增模块）。
+- 已完成记录：`call_arg_family`、`mobility` / `replicon` 判定、置信度标定均已落地；当前以 Pfam-A HMM 阶段 376 passed/46 模块为准（桩数为真实 `raise NotImplementedError` 语句口径；`common/hmmer.py` 为新增模块）。
 - 已完成记录：`graph.py` 建图与修图、`pathex.py` 路径打分与选择、`walk.py` seed 延伸与邻域提取、`contigs.py` 写出与质检均已实现，并经 pipeline 的 `mine → assemble → search` 接线。
 - 本轮备注：只补 assemble 局部组装链路与 pipeline 接线，不改画像、置信度标定、归属判定与 report 渲染；仅对召回 seed 位点做局部双向延伸，非全样本组装。
 - 保留语义与边界记录：`DomainCall`（分类域）vs `DomainHit`（蛋白保守结构域）；MRG 旧桩（金属抗性共选择）vs 新画像（辅助耐药基因）；`seeds.recruit` / `readchannel` / `panel` 与 evidence 旧接口桩按计划保留。
@@ -124,7 +124,7 @@
 
 - `pyproject.toml`：`requires-python = ">=3.10"`，依赖为 `numpy`、`scipy`、`networkx`、`pytest`（不含 `biopython`）。
 - 已执行过 `pip install -e .`；本地 Python 3.10.7。
-- 最后一次完整验证：`python -m pytest -q` → `375 passed`（2026-12-02，Pfam-A HMM 路线接入后复测；清理 `__pycache__`/`.pytest_cache`）。
+- 最后一次完整验证：`python -m pytest -q` → `376 passed`（2026-12-03，真实 HMMER 冒烟与 domtblout 解析修正后复测；Windows 与 WSL Ubuntu-24.04 均为 376 passed；清理 `__pycache__`/`.pytest_cache`）。
 - 每次收尾清理 `__pycache__` 与 `.pytest_cache`。
 - 当前目录是 git 仓库；用户未明确要求时不要 commit。
 
@@ -355,7 +355,7 @@ run_dir/
 
 - 2026-11-30 快照：阶段为 P2 assemble 完成 + 资产面板基线 + BacMet2 蛋白面板与 blastx 通路；当时验证口径 356 passed / 45 模块 / 27 桩。`EXTARG_SNAPSHOT.html` 已同步到 2026-12-02 的 375 passed / 46 模块 / Pfam-A HMM 口径。
 - 快照明确记录：局部 `contigs.fasta`、`assembly_report.json`、合并查询 `search_queries.fasta`；不写 `graph.gfa`，不做全局宏基因组组装。
-- 快照新增资产口径：7 个面板通过 `normalize` / `validate`，ARG 面板 6059 条，MRG 面板 753 条，tax marker/taxonomy_map 由 RefSeq 16S（Archaea 1160 + Bacteria 26888）+ rankedlineage 生成共 28048 条；CARD 来源为 `verified`，BacMet2 EXP 与 NCBI tax 原始数据为 `downloaded` 且已接入对应面板；MGE/domain 面板仍为 `smoke-test`。
+- 快照新增资产口径：7 个面板通过 `normalize` / `validate`，ARG 面板 6059 条，MRG 面板 753 条，tax marker/taxonomy_map 由 RefSeq 16S（Archaea 1160 + Bacteria 26888）+ rankedlineage 生成共 28048 条；CARD 来源为 `verified`，BacMet2 EXP 与 NCBI tax 原始数据为 `downloaded` 且已接入对应面板；MGE/domain 面板当时仍为 `smoke-test`（历史口径，最新见 §24）。
 - 快照保留边界：seeds 旧接口、evidence 旧接口、sampling/blast 等历史桩不承诺清零；`--no-assemble` 回退原始 `queries.fasta`；`result.json` 通过 `score_fields` 复制 score 结论，不重新判定。
 - 有实质改动的记录见 `EXTARG_CHANGELOG.md`；恢复会话时按 §4 核对一致性后再询问是否更新。
 
@@ -395,15 +395,23 @@ run_dir/
 
 ## 24. 本轮备注（Pfam-A HMM 保守结构域路线）
 
-- 本轮将保守结构域证据从 blastn 代表序列切换为 Pfam-A HMM；默认 domain_mode=hmm，--domain-mode blastn 保留为 legacy marker 回退，不改变其它四类检索逻辑。
-- 新增 extarg/common/hmmer.py：HmmerRunner、HmmerDomainHit、Hmmer*Error、has_valid_index、
-un_hmmpress、parse_domtblout、
-un_hmmscan；subprocess 列表参数、shell=False、失败写 journal、临时 domtblout 清理、支持 --cut_ga 与 -E。
-- extarg/evidence/domain.py：新增标准遗传密码六框翻译、反向互补、ORF 切分（默认最短 20 aa）、domtblout envelope 坐标映射回 contig 1-based 闭区间、Pfam accession 去版本号、按 (contig_id, domain_id, start, end) 去重；search_domain_hmm 已实现，search_domain_markers 保留。
-- extarg/pipeline.py / extarg/cli.py：uild-db 将 .hmm.gz 解压或复制为 <db>/domain.hmm 并执行 hmmpress，校验 .h3{f,i,m,p}；search 使用 <db>/domain.hmm 调用 hmmscan。新增 --domain-hmm、--domain-mode、--domain-min-orf-aa、--domain-hmm-cut-ga、--hmmpress、--hmmscan、--hmmpress-timeout；--domain-marker-fasta 改为可选。.hmm 与四个索引必须同时保留，因此不提供删除 .hmm 的选项。
-- scripts/build_assets.py / ssets/sources.json：新增 pfam_hmm_dat transform 与 domain_metadata TSV panel（9 字段，key 为去版本 Pfam accession）；登记 Pfam 39.0 .hmm.gz/.dat.gz/.version.gz 顶层 source、SHA256、CC0 1.0 许可与 Mistry 2021 引用。domain marker panel 标注为 legacy blastn fallback。
-- 真实 Pfam 39.0 数据：Pfam-A.hmm.gz 658,389,433 B，解压 3,647,010,479 B，53275 条 HMMER3 记录；.dat.gz 解压 8,477,136 B；.hmm 与 .dat 的 AC/ID/ACC/NAME 双向差集为 0。domain_metadata.tsv normalize/validate 通过，53275 条。
-- 验收：python -m pytest -q → **375 passed**；
-ormalize / alidate 8 个面板通过，domain_metadata.tsv 53275 条；python -m compileall -q extarg scripts tests 通过。
-- 边界：本机未安装 HMMER（hmmpress/hmmscan 不在 PATH，pyhmmer 未安装），Pfam HMM 建库/检索尚未做真实端到端实跑；HMM 索引与 <db>/domain.hmm 合计体积较大，发布策略待定；未提交 git。
-- 关联：EXTARG_CHANGELOG.md 2026-12-02 条目、ssets/sources.json、ssets/panels/domain_metadata.tsv、	ests/test_hmmer.py、	ests/test_domain_hmm.py。
+- 本轮将保守结构域证据从 blastn 代表序列切换为 Pfam-A HMM；默认 `domain_mode=hmm`，`--domain-mode blastn` 保留为 legacy marker 回退，不改变其它四类检索逻辑。
+- 新增 `extarg/common/hmmer.py`：`HmmerRunner`、`HmmerDomainHit`、`Hmmer*Error`、`has_valid_index`、`run_hmmpress`、`parse_domtblout`、`run_hmmscan`；subprocess 列表参数、`shell=False`、失败写 journal、临时 domtblout 清理、支持 `--cut_ga` 与 `-E`。
+- `extarg/evidence/domain.py`：新增标准遗传密码六框翻译、反向互补、ORF 切分（默认最短 20 aa）、domtblout envelope 坐标映射回 contig 1-based 闭区间、Pfam accession 去版本号、按 `(contig_id, domain_id, start, end)` 去重；`search_domain_hmm` 已实现，`search_domain_markers` 保留。
+- `extarg/pipeline.py` / `extarg/cli.py`：`build-db` 将 `.hmm.gz` 解压或复制为 `<db>/domain.hmm` 并执行 `hmmpress`，校验 `.h3{f,i,m,p}`；`search` 使用 `<db>/domain.hmm` 调用 `hmmscan`。新增 `--domain-hmm`、`--domain-mode`、`--domain-min-orf-aa`、`--domain-hmm-cut-ga`、`--hmmpress`、`--hmmscan`、`--hmmpress-timeout`；`--domain-marker-fasta` 改为可选。`.hmm` 与四个索引必须同时保留，因此不提供删除 `.hmm` 的选项。
+- `scripts/build_assets.py` / `assets/sources.json`：新增 `pfam_hmm_dat` transform 与 `domain_metadata` TSV panel（9 字段，key 为去版本 Pfam accession）；登记 Pfam 39.0 `.hmm.gz`/`.dat.gz`/`.version.gz` 顶层 source、SHA256、CC0 1.0 许可与 Mistry 2021 引用。domain marker panel（2 条 smoke-test）标注为 legacy blastn fallback。
+- 真实 Pfam 39.0 数据：`Pfam-A.hmm.gz` 658,389,433 B，解压 3,647,010,479 B，53275 条 HMMER3 记录；`.dat.gz` 解压 8,477,136 B；`.hmm` 与 `.dat` 的 AC/ID/ACC/NAME 双向差集为 0。`domain_metadata.tsv` normalize/validate 通过，53275 条。
+- 资产目录整理：删除根目录 88 字节占位 FASTA/TSV（`arg_panel_env.fasta`、`mge_panel.fasta`、`mrg_panel.fasta`、`tax_marker_panel.fasta`、`domain_marker_panel.fasta`、`domain_kmers.tsv`）；真实面板统一保留在 `assets/panels/`，根目录只保留 `sources.json`、`manifest.json`、`checksums.sha256`、`raw/` 与 `panels/`。`assets/` 仍被 `.gitignore` 忽略。
+- 验收：`python -m pytest -q` → **375 passed**；`normalize` / `validate` 8 个面板通过，`domain_metadata.tsv` 53275 条；`python -m compileall -q extarg scripts tests` 通过。
+- 边界：本机未安装 HMMER（`hmmpress`/`hmmscan` 不在 PATH，`pyhmmer` 未安装），Pfam HMM 建库/检索尚未做真实端到端实跑；HMM 索引与 `<db>/domain.hmm` 合计体积较大，发布策略待定。
+- 关联：`EXTARG_CHANGELOG.md` 2026-12-02 条目、`assets/sources.json`、`assets/panels/domain_metadata.tsv`、`tests/test_hmmer.py`、`tests/test_domain_hmm.py`。
+- 提交：`8db292c feat(domain): 接入Pfam-A HMM结构域通路，保留blastn回退`。
+
+## 25. 本轮备注（真实 HMMER 冒烟与 domtblout 解析修正，2026-12-03）
+
+- 环境：WSL2 Ubuntu-24.04 + apt 安装 HMMER（`hmmpress`/`hmmscan`/`hmmemit`/`hmmfetch`）与 BLAST+；Linux venv 位于 `~/venvs/extarg`。**不要把 venv 建在 `/mnt/d`（NTFS）**，否则 pip bootstrap 会残缺（缺 `pip` 脚本、`pip._vendor.pyparsing` 丢失），表现为 PEP 668 `externally-managed-environment`。
+- 关键修复：HMMER `--domtblout` 实际为**空白分隔**（0 制表符、22 固定列 + 可含空格的 description），原 `hmmer._parse_domtblout_handle` 用 `csv.reader(delimiter="\t")` 会把每行当成 1 列丢弃，导致真实 `search_domain_hmm` 返回 `hits=0`。现改为 `line.strip().split(None, 22)` 保留多词描述，并移除 `csv` 导入。此前 375 测试全绿是因为夹具用制表符分隔，从未跑真实 HMMER。
+- 回归测试：`tests/test_hmmer.py` 夹具改为空白分隔真实格式，新增 `test_parse_domtblout_real_whitespace_format`（覆盖多词描述与字段切分）。
+- 冒烟证据：抽 3 条 Pfam HMM → `hmmpress` → `hmmemit -c` 造共识蛋白 → 反向翻译成 contig → `search_domain_hmm` 得到 3 hits（PF51254 1–423、PF26733 1–366、PF10417 1–123），坐标映射与 accession 去版本号正确。
+- 验收：Windows `python -m pytest -q` → **376 passed**；WSL Ubuntu-24.04 `pytest -q` → **376 passed**；HMMER 真实工具链可用；46 模块、27 桩不变。
+- 边界：仅抽取 3 条 HMM 做正对照，尚未对全 Pfam（53275 条，解压 3.6GB）做 `hmmpress` + 全链路；全库索引体积与耗时待测；BLAST+/HMMER 仍是外部依赖。
