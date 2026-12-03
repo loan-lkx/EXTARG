@@ -7,7 +7,6 @@ UserWarning，不中断整体解析。
 
 from __future__ import annotations
 
-import csv
 import subprocess
 import tempfile
 import warnings
@@ -155,13 +154,17 @@ def run_hmmpress(
 
 
 def _parse_domtblout_handle(handle: Iterable[str]) -> Iterator[HmmerDomainHit]:
-    """从已打开的文本句柄逐行解析 domtblout，不缓存整个文件。"""
-    for line_number, row in enumerate(csv.reader(handle, delimiter="\t"), start=1):
-        if not row or all(not field.strip() for field in row):
+    """从已打开的文本句柄逐行解析 domtblout，不缓存整个文件。
+
+    HMMER 的 ``--domtblout`` 使用空白分隔（空格对齐，而非制表符），且最后
+    一列 description 可能含空格；因此按空白切分并最多保留前 22 个固定列，
+    其余整体作为 description。
+    """
+    for line_number, line in enumerate(handle, start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
             continue
-        if row[0].lstrip().startswith("#"):
-            continue
-        fields = [field.strip() for field in row]
+        fields = stripped.split(None, 22)
         if len(fields) < 22:
             _warn_skip(line_number, f"期望至少 22 列，实际 {len(fields)} 列")
             continue

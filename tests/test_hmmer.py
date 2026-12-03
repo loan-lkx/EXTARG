@@ -36,7 +36,7 @@ def _domtblout_row() -> str:
         "0.95",
         "7 transmembrane receptor",
     ]
-    return "\t".join(fields) + "\n"
+    return " ".join(fields) + "\n"
 
 
 def test_hmmpress_success_and_idempotent(
@@ -113,6 +113,26 @@ def test_parse_domtblout_skips_comments_and_bad_rows(
     with pytest.warns(UserWarning):
         hits = list(hmmer.parse_domtblout(str(path)))
     assert len(hits) == 1
+
+
+def test_parse_domtblout_real_whitespace_format(tmp_path: Path) -> None:
+    """真实 hmmscan 输出为空白对齐多列，解析器需正确切分并保留含空格描述。"""
+    path = tmp_path / "real.domtblout"
+    path.write_text(
+        "# --- full sequence --- --- best 1 domain ---\n"
+        "023R_N    PF51254.1   141 orf0|c1  -  141  "
+        "3.5e-70  222.3  1.5  1  1  1.3e-70  3.8e-70  222.2  1.5  "
+        "1  141  1  141  1  141 0.99 023R N-terminal domain\n",
+        encoding="utf-8",
+    )
+    hits = list(hmmer.parse_domtblout(str(path)))
+    assert len(hits) == 1
+    hit = hits[0]
+    assert hit.target_name == "023R_N"
+    assert hit.target_accession == "PF51254.1"
+    assert hit.query_name == "orf0|c1"
+    assert hit.description == "023R N-terminal domain"
+    assert (hit.envelope_from, hit.envelope_to) == (1, 141)
 
 
 def test_hmmscan_without_ga_uses_evalue(

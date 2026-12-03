@@ -16,7 +16,7 @@ python -m pip install -e .
 ```
 
 依赖：numpy、scipy、networkx、pytest（Python >= 3.10）；Biopython 不是运行依赖，代码不使用 Biopython。
-外部工具：`makeblastdb`、`blastn` 需可执行并位于 PATH，或通过对应参数指定；保守结构域默认走 **Pfam-A HMM** 通路，需 `hmmpress`（建库）与 `hmmscan`（检索）可执行，可分别通过 `--hmmpress` / `--hmmscan` 指定。`--domain-mode blastn` 保留为 marker 代表序列的回退通路。
+外部工具：`makeblastdb`、`blastn`、`blastx` 需可执行并位于 PATH，或通过对应参数指定；保守结构域默认走 **Pfam-A HMM** 通路，需 `hmmpress`（建库）与 `hmmscan`（检索）可执行，可分别通过 `--hmmpress` / `--hmmscan` 指定。`--domain-mode blastn` 保留为 marker 代表序列的回退通路。
 
 ## 用法
 
@@ -24,11 +24,11 @@ python -m pip install -e .
 
 ```bash
 extarg build-db --db refdb \
-  --arg-fasta assets/arg_panel_env.fasta \
-  --tax-marker-fasta assets/tax_marker_panel.fasta \
-  --taxonomy ref/taxonomy.tsv \
+  --arg-fasta assets/panels/arg_panel_env.fasta \
+  --tax-marker-fasta assets/panels/tax_marker_panel.fasta \
+  --taxonomy assets/panels/taxonomy.tsv \
   --domain-hmm assets/raw/domain/current_release/Pfam-A.hmm.gz \
-  --mge-panel assets/mge_panel.fasta \
+  --mge-panel assets/panels/mge_panel.fasta \
   --mrg-panel assets/panels/mrg_panel.fasta \
   --mrg-mode blastx \
   --threads 8
@@ -42,15 +42,15 @@ extarg build-db --db refdb \
 extarg run S1 \
   --r1 data/S1_R1.fastq.gz --r2 data/S1_R2.fastq.gz \
   --db refdb --workdir out \
-  --arg-fasta assets/arg_panel_env.fasta \
-  --tax-marker-fasta assets/tax_marker_panel.fasta \
-  --taxonomy ref/taxonomy.tsv \
+  --arg-fasta assets/panels/arg_panel_env.fasta \
+  --tax-marker-fasta assets/panels/tax_marker_panel.fasta \
+  --taxonomy assets/panels/taxonomy.tsv \
   --domain-hmm assets/raw/domain/current_release/Pfam-A.hmm.gz \
-  --mge-panel assets/mge_panel.fasta \
+  --mge-panel assets/panels/mge_panel.fasta \
   --mrg-panel assets/panels/mrg_panel.fasta \
   --mrg-mode blastx \
   --input-fasta data/S1_R1.fastq.gz \
-  --ref-db assets/arg_panel_env.fasta \
+  --ref-db assets/panels/arg_panel_env.fasta \
   --threads 8 --seed 0 --resume \
   --k-long 31,55 --k-short 21 \
   --max-radius 5000 --min-support 2 \
@@ -71,11 +71,11 @@ extarg run S1 \
 ### 3. 分步执行（调试与消融）
 
 ```bash
-extarg probe S1 --input-fasta data/S1_R1.fastq.gz --ref-db assets/arg_panel_env.fasta --workdir out
+extarg probe S1 --input-fasta data/S1_R1.fastq.gz --ref-db assets/panels/arg_panel_env.fasta --workdir out
 extarg mine S1 --input-fasta data/S1_R1.fastq.gz --probe out/S1/probe.tsv --workdir out
-extarg probe --run-dir out/S1 --input-fasta data/S1_R1.fastq.gz --ref-db assets/arg_panel_env.fasta --overwrite
+extarg probe --run-dir out/S1 --input-fasta data/S1_R1.fastq.gz --ref-db assets/panels/arg_panel_env.fasta --overwrite
 extarg mine --run-dir out/S1 --input-fasta data/S1_R1.fastq.gz --overwrite
-extarg search S1 --db refdb --workdir out --taxonomy-map ref/taxonomy.tsv --threads 8
+extarg search S1 --db refdb --workdir out --taxonomy-map assets/panels/taxonomy.tsv --threads 8
 extarg evidence S1 --db refdb --workdir out
 extarg score S1 --workdir out --hits-dir out/S1/hits --synteny-profile out/S1/evidence/synteny_profile.tsv --overwrite-score
 extarg report S1 --workdir out --report-level locus --overwrite
@@ -100,7 +100,7 @@ extarg status S1 --workdir out
 
 tax 证据以完整七级分类为主，分类高阶域仅作为层级名称，不单独作为判定依据；蛋白保守结构域与分类高阶域是两类不同语义。
 
-`assets/sources.json` 记录各面板来源、版本、SHA256 与 provenance 状态；ARG 面板来自 CARD 4.0.2（verified），MRG 面板来自 BacMet2 EXP（downloaded，已接入 blastx），tax 面板来自 NCBI RefSeq Targeted Loci 16S rRNA（Archaea/Bacteria，fna+gbff）与 NCBI new_taxdump/rankedlineage（downloaded，`used_by=tax,taxonomy_map`），MGE 面板来自 TnCentral（CC BY 4.0，ISfinder 可选且不可再分发）。保守结构域走 Pfam 39.0（CC0 1.0）：`domain_metadata.tsv` 由 `Pfam-A.hmm.dat` 生成（53275 条），HMM 检索使用 `Pfam-A.hmm.gz`；`domain_marker_panel.fasta` 仅保留为 `--domain-mode blastn` 的 legacy 回退。`domain_kmers.tsv` 为旧 k-mer 路径占位。
+`assets/sources.json` 记录各面板来源、版本、SHA256 与 provenance 状态；ARG 面板来自 CARD 4.0.2（verified），MRG 面板来自 BacMet2 EXP（downloaded，已接入 blastx），tax 面板来自 NCBI RefSeq Targeted Loci 16S rRNA（Archaea/Bacteria，fna+gbff）与 NCBI new_taxdump/rankedlineage（downloaded，`used_by=tax,taxonomy_map`），MGE 面板来自 TnCentral（CC BY 4.0，ISfinder 可选且不可再分发）。保守结构域走 Pfam 39.0（CC0 1.0）：`domain_metadata.tsv` 由 `Pfam-A.hmm.dat` 生成（53275 条），HMM 检索使用 `Pfam-A.hmm.gz`；`assets/panels/domain_marker_panel.fasta`（2 条 smoke-test）仅保留为 `--domain-mode blastn` 的 legacy 回退。真实归一化面板统一位于 `assets/panels/`；根目录只保留 `sources.json`、`manifest.json`、`checksums.sha256`、`raw/` 与 `panels/`，旧 88 字节占位 FASTA/TSV 与 `domain_kmers.tsv` 已删除。
 
 ## 输出格式（落在 `<workdir>/<SAMPLE>/`）
 
@@ -159,8 +159,8 @@ extarg/
   evidence/              ARG/丰度/MGE/MRG/分类注释/保守结构域/共定位
   score/                 特征、评分、归属、置信
   report/                JSON 结构、SVG、HTML
-assets/                   自建面板占位
-tests/                    骨架占位测试
+assets/                   来源配置、原始数据、归一化面板与校验清单
+tests/                    内嵌单元、链路与端到端测试
 ```
 
 ## 测试
