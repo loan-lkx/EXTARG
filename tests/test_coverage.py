@@ -69,8 +69,6 @@ def test_batch_evaluate_coverage():
 def test_filter_by_coverage_unique():
     motif = "ACGTACGTACGTACGTACGT"
     ref_seq = motif + ("T" * 80) + motif
-    idx = make_index([("ref1", ref_seq)], k=4, w=3)
-    unique_probe = make_probe("ACACACACACACACACACAC", ref="ref1", pos=0)
     # build index with unique region by using a different ref containing unique_probe
     ref2 = "ACACACACACACACACACAC" + "G" * 30
     idx2 = make_index([("refU", ref2), ("refM", ref_seq)], k=4, w=3)

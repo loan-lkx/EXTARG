@@ -1,8 +1,7 @@
-﻿"""End-to-end probe construction workflow."""
+"""End-to-end probe construction workflow."""
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from extarg.common.fastx import read_fastx

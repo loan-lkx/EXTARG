@@ -1,4 +1,4 @@
-﻿import copy
+import copy
 
 from extarg.assemble.contigs import LocalContig
 from extarg.evidence.abundance import (

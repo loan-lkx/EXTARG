@@ -1,4 +1,4 @@
-﻿"""Bidirectional seed-anchored extension on local de Bruijn graphs."""
+"""Bidirectional seed-anchored extension on local de Bruijn graphs."""
 
 from __future__ import annotations
 
@@ -6,15 +6,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, List, Optional, Sequence, Set
 
-from extarg.assemble.contigs import LocalContig
 from extarg.assemble.graph import DEFAULT_KMER_SIZE, DeBruijnGraph, build_de_bruijn
-
 from extarg.assemble.pathex import PathConstraint
 from extarg.common.fastx import ReadFiles, SequenceRecord
 from extarg.seeds.probe import Probe
 
-DEFAULT_MAX_RADIUS = 5000
-DEFAULT_MIN_FLANK_COVERAGE = 1
 DEFAULT_MAX_BRANCHES = 1
 
 

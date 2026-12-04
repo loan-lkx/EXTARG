@@ -61,7 +61,7 @@ import gzip
 import shutil
 import time
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 from extarg.common import hmmer, journal
 from extarg.common.blast import BlastRunner

@@ -42,8 +42,21 @@ jobs:
           name: dist
           path: dist/
 
-  smoke:
-    name: smoke data generation
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install ruff
+        run: python -m pip install --upgrade pip "ruff>=0.5"
+      - name: Run ruff
+        run: ruff check extarg tests scripts
+
+  coverage:
+    name: coverage
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -54,8 +67,94 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
-      - name: Generate smoke data
+      - name: Run tests with coverage gate
+        run: python -m pytest --cov=extarg --cov-report=term-missing --cov-fail-under=85
+
+  smoke:
+    name: smoke (BLAST + HMMER)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install package and external tools
         run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ncbi-blast+ hmmer
+      - name: Generate smoke data and HMM
+        run: |
+          set -euo pipefail
           python scripts/make_smoke_data.py --out smoke_data
-          test -s smoke_data/arg_panel_env.fasta
-          test -s smoke_data/reads.fastq
+          mkdir -p smoke_hmm
+          printf '>s1\nACDEFGHIKLMNPQRSTVWY\n>s2\nACDEFGHIKLMNPQRSTVWY\n>s3\nACDEFGHIKLMNPQRSTVWY\n' > smoke_hmm/seed.fa
+          hmmbuild -n Smoke smoke_hmm/smoke.hmm smoke_hmm/seed.fa
+      - name: BLAST build-db and probe
+        run: |
+          set -euo pipefail
+          extarg build-db --db smoke_db \
+            --arg-fasta smoke_data/arg_panel_env.fasta \
+            --tax-marker-fasta smoke_data/tax_marker_panel.fasta \
+            --taxonomy smoke_data/taxonomy.tsv \
+            --mge-panel smoke_data/mge_panel.fasta \
+            --mrg-panel smoke_data/mrg_panel.fasta --mrg-mode blastx \
+            --domain-mode blastn --domain-marker-fasta smoke_data/domain_marker_panel.fasta \
+            --threads 2 --force
+          extarg probe S1 --input-fasta smoke_data/reads.fasta \
+            --ref-db smoke_data/arg_panel_env.fasta --workdir smoke_out --overwrite
+          test -s smoke_out/S1/probe.tsv
+      - name: HMMER build-db and search
+        run: |
+          set -euo pipefail
+          extarg build-db --db smoke_db_hmm \
+            --arg-fasta smoke_data/arg_panel_env.fasta \
+            --tax-marker-fasta smoke_data/tax_marker_panel.fasta \
+            --taxonomy smoke_data/taxonomy.tsv \
+            --mge-panel smoke_data/mge_panel.fasta \
+            --mrg-panel smoke_data/mrg_panel.fasta --mrg-mode blastx \
+            --domain-mode hmm --domain-hmm smoke_hmm/smoke.hmm \
+            --threads 2 --force
+          test -s smoke_db_hmm/domain.hmm.h3p
+          extarg search S1 --db smoke_db_hmm --workdir smoke_out_hmm \
+            --contigs smoke_data/reads.fasta --domain-mode hmm \
+            --no-domain-hmm-cut-ga --evalue 10 --threads 2
+          test -s smoke_out_hmm/S1/hits/domain_hits.tsv
+
+  docker:
+    name: docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t extarg:ci .
+      - name: Verify CLI and external tools
+        run: |
+          set -euo pipefail
+          docker run --rm extarg:ci --version
+          docker run --rm --entrypoint blastn extarg:ci -version
+          docker run --rm --entrypoint hmmscan extarg:ci -h >/dev/null
+      - name: In-container smoke (BLAST + HMMER)
+        run: |
+          docker run --rm --entrypoint bash extarg:ci -lc '
+            set -euo pipefail
+            python /opt/extarg/scripts/make_smoke_data.py --out /tmp/smoke_data >/dev/null
+            printf ">s1\nACDEFGHIKLMNPQRSTVWY\n>s2\nACDEFGHIKLMNPQRSTVWY\n>s3\nACDEFGHIKLMNPQRSTVWY\n" > /tmp/seed.fa
+            hmmbuild -n Smoke /tmp/smoke.hmm /tmp/seed.fa >/dev/null
+            extarg build-db --db /tmp/db \
+              --arg-fasta /tmp/smoke_data/arg_panel_env.fasta \
+              --tax-marker-fasta /tmp/smoke_data/tax_marker_panel.fasta \
+              --taxonomy /tmp/smoke_data/taxonomy.tsv \
+              --mge-panel /tmp/smoke_data/mge_panel.fasta \
+              --mrg-panel /tmp/smoke_data/mrg_panel.fasta --mrg-mode blastx \
+              --domain-mode hmm --domain-hmm /tmp/smoke.hmm \
+              --threads 2 --force
+            test -s /tmp/db/domain.hmm.h3p
+            extarg search S1 --db /tmp/db --workdir /tmp/out \
+              --contigs /tmp/smoke_data/reads.fasta --domain-mode hmm \
+              --no-domain-hmm-cut-ga --evalue 10 --threads 2
+            test -s /tmp/out/S1/hits/domain_hits.tsv
+          '

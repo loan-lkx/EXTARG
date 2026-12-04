@@ -1,0 +1,556 @@
+{
+  "schema_version": 1,
+  "release": "extarg-assets-v1.0",
+  "panels": [
+    {
+      "id": "arg",
+      "kind": "fasta",
+      "target": "arg_panel_env.fasta",
+      "header_fields": [
+        "family",
+        "allele",
+        "accession",
+        "source"
+      ],
+      "allowed": {},
+      "transform": "card_protein_homolog",
+      "inputs": [
+        {
+          "role": "sequences",
+          "path": "assets/raw/card/4.0.2/nucleotide_fasta_protein_homolog_model.fasta",
+          "url": null,
+          "download_page": "https://card.mcmaster.ca/download/",
+          "version": "4.0.2",
+          "license": "non-commercial research use; commercial permission required",
+          "citation": "Alcock et al. 2023, Nucleic Acids Research",
+          "provenance_status": "verified"
+        },
+        {
+          "role": "family_map",
+          "path": "assets/raw/card/4.0.2/aro_index.tsv",
+          "url": null,
+          "download_page": "https://card.mcmaster.ca/download/",
+          "version": "4.0.2",
+          "license": "non-commercial research use; commercial permission required",
+          "citation": "Alcock et al. 2023, Nucleic Acids Research",
+          "provenance_status": "verified"
+        },
+        {
+          "role": "category_map",
+          "path": "assets/raw/card/4.0.2/aro_categories_index.tsv",
+          "url": null,
+          "download_page": "https://card.mcmaster.ca/download/",
+          "version": "4.0.2",
+          "license": "non-commercial research use; commercial permission required",
+          "citation": "Alcock et al. 2023, Nucleic Acids Research",
+          "provenance_status": "verified"
+        }
+      ]
+    },
+    {
+      "id": "arg_panel_tsv",
+      "kind": "tsv",
+      "target": "arg_panel.tsv",
+      "header_fields": [
+        "family",
+        "allele",
+        "accession",
+        "source"
+      ],
+      "allowed": {},
+      "transform": "card_protein_homolog",
+      "key_fields": [
+        "accession"
+      ],
+      "has_header": false,
+      "inputs": [
+        {
+          "role": "sequences",
+          "path": "assets/raw/card/4.0.2/nucleotide_fasta_protein_homolog_model.fasta",
+          "url": null,
+          "download_page": "https://card.mcmaster.ca/download/",
+          "version": "4.0.2",
+          "license": "non-commercial research use; commercial permission required",
+          "citation": "Alcock et al. 2023, Nucleic Acids Research",
+          "provenance_status": "verified"
+        },
+        {
+          "role": "family_map",
+          "path": "assets/raw/card/4.0.2/aro_index.tsv",
+          "url": null,
+          "download_page": "https://card.mcmaster.ca/download/",
+          "version": "4.0.2",
+          "license": "non-commercial research use; commercial permission required",
+          "citation": "Alcock et al. 2023, Nucleic Acids Research",
+          "provenance_status": "verified"
+        },
+        {
+          "role": "category_map",
+          "path": "assets/raw/card/4.0.2/aro_categories_index.tsv",
+          "url": null,
+          "download_page": "https://card.mcmaster.ca/download/",
+          "version": "4.0.2",
+          "license": "non-commercial research use; commercial permission required",
+          "citation": "Alcock et al. 2023, Nucleic Acids Research",
+          "provenance_status": "verified"
+        }
+      ]
+    },
+    {
+      "id": "mge",
+      "kind": "fasta",
+      "target": "mge_panel.fasta",
+      "header_fields": [
+        "mge_type",
+        "source",
+        "name"
+      ],
+      "allowed": {
+        "mge_type": [
+          "IS",
+          "integrase",
+          "transposase",
+          "conjugation"
+        ]
+      },
+      "inputs": [
+        {
+          "role": "primary",
+          "path": "assets/raw/mge/tnc/nc_tncentral.fa/tncentral.fa",
+          "url": null,
+          "download_page": "https://tncentral.ncc.unesp.br/download.html",
+          "version": "TnCentral non-redundant FASTA (downloaded 2026-12-01)",
+          "access_date": "2026-12-01",
+          "license": "CC BY 4.0",
+          "citation": "Ross et al. 2021, Nucleic Acids Research, doi:10.1093/nar/gkab1024",
+          "provenance_status": "downloaded",
+          "redistribution": "allowed"
+        },
+        {
+          "role": "optional_isfinder_composite",
+          "path": "assets/raw/mge/tnc+isfinder/nc_tncentral_isfinder.fa/tncentral_isfinder.fa",
+          "url": null,
+          "download_page": "https://tncentral.ncc.unesp.br/download.html",
+          "version": "TnCentral+ISfinder composite non-redundant FASTA (downloaded 2026-12-01)",
+          "access_date": "2026-12-01",
+          "license": "ISfinder: non-commercial research only; redistribution prohibited. TnCentral portion: CC BY 4.0",
+          "citation": "Ross et al. 2021, Nucleic Acids Research; Siguier et al. 2006, Nucleic Acids Research (ISfinder)",
+          "provenance_status": "downloaded",
+          "redistribution": "prohibited",
+          "optional": true,
+          "notes": "Contains ISfinder-derived sequences. User must obtain locally; do not package or redistribute derived panel when this input is used."
+        }
+      ],
+      "transform": "mge_tncentral_isfinder",
+      "notes": "Default build uses TnCentral (CC BY 4.0). If local ISfinder composite is present, it is merged locally; resulting panel must not be redistributed."
+    },
+    {
+      "id": "mrg",
+      "kind": "fasta",
+      "target": "mrg_panel.fasta",
+      "header_fields": [
+        "mrg_type",
+        "source",
+        "name"
+      ],
+      "allowed": {
+        "mrg_type": [
+          "efflux",
+          "porin",
+          "regulator",
+          "modifier",
+          "other"
+        ]
+      },
+      "transform": "bacmet_exp",
+      "inputs": [
+        {
+          "role": "sequences",
+          "path": "assets/raw/mrg/bacmet2.0/BacMet2_EXP_database.fasta",
+          "url": null,
+          "download_page": "http://bacmet.biomedicine.gu.se/download_temporary.html",
+          "sha256": "e62756aafc1c653cdd1408fdbf558fd396ce1ef7ad99f2af50b0a6b67d00dd45",
+          "version": "BacMet 2.0 (11 March 2018)",
+          "access_date": "2026-11-30",
+          "license": "official site: Copyright (c) 2013-2018 All rights reserved; redistribution terms not confirmed",
+          "citation": "Pal et al. 2014, Nucleic Acids Research, doi:10.1093/nar/gkt1252",
+          "provenance_status": "downloaded"
+        },
+        {
+          "role": "mapping",
+          "path": "assets/raw/mrg/bacmet2.0/BacMet2_EXP.753.mapping.txt",
+          "url": null,
+          "download_page": "http://bacmet.biomedicine.gu.se/download_temporary.html",
+          "sha256": "d7f18a9a2b9bb5ae12a906dd37bef43147158e8ec43ecbe300f2c6776f374f8e",
+          "version": "BacMet 2.0 (11 March 2018)",
+          "access_date": "2026-11-30",
+          "license": "official site: Copyright (c) 2013-2018 All rights reserved; redistribution terms not confirmed",
+          "citation": "Pal et al. 2014, Nucleic Acids Research, doi:10.1093/nar/gkt1252",
+          "provenance_status": "downloaded"
+        }
+      ]
+    },
+    {
+      "id": "tax",
+      "kind": "fasta",
+      "target": "tax_marker_panel.fasta",
+      "header_fields": [
+        "accession",
+        "species",
+        "replicon"
+      ],
+      "allowed": {
+        "replicon": [
+          "plasmid",
+          "chromosome",
+          "unspecified"
+        ]
+      },
+      "inputs": [
+        {
+          "role": "fna",
+          "path": "assets/raw/tax/refseq16s/archaea.16SrRNA.fna/archaea.16SrRNA.fna",
+          "url": "https://ftp.ncbi.nlm.nih.gov/refseq/TargetedLoci/Archaea/archaea.16SrRNA.fna.gz",
+          "download_page": "https://ftp.ncbi.nlm.nih.gov/refseq/TargetedLoci/Archaea/",
+          "version": "NCBI RefSeq Targeted Loci Archaea 16S rRNA",
+          "access_date": "2026-12-01",
+          "license": "NCBI public domain / see NCBI disclaimer",
+          "citation": "NCBI RefSeq Targeted Loci Project",
+          "provenance_status": "downloaded"
+        },
+        {
+          "role": "fna",
+          "path": "assets/raw/tax/refseq16s/bacteria.16SrRNA.fna/bacteria.16SrRNA.fna",
+          "url": "https://ftp.ncbi.nlm.nih.gov/refseq/TargetedLoci/Bacteria/bacteria.16SrRNA.fna.gz",
+          "download_page": "https://ftp.ncbi.nlm.nih.gov/refseq/TargetedLoci/Bacteria/",
+          "version": "NCBI RefSeq Targeted Loci Bacteria 16S rRNA",
+          "access_date": "2026-12-01",
+          "license": "NCBI public domain / see NCBI disclaimer",
+          "citation": "NCBI RefSeq Targeted Loci Project",
+          "provenance_status": "downloaded"
+        },
+        {
+          "role": "gbff",
+          "path": "assets/raw/tax/refseq16s/archaea.16SrRNA.gbff/archaea.16SrRNA.gbff",
+          "url": "https://ftp.ncbi.nlm.nih.gov/refseq/TargetedLoci/Archaea/archaea.16SrRNA.gbff.gz",
+          "download_page": "https://ftp.ncbi.nlm.nih.gov/refseq/TargetedLoci/Archaea/",
+          "version": "NCBI RefSeq Targeted Loci Archaea 16S rRNA",
+          "access_date": "2026-12-01",
+          "license": "NCBI public domain / see NCBI disclaimer",
+          "citation": "NCBI RefSeq Targeted Loci Project",
+          "provenance_status": "downloaded"
+        },
+        {
+          "role": "gbff",
+          "path": "assets/raw/tax/refseq16s/bacteria.16SrRNA.gbff/bacteria.16SrRNA.gbff",
+          "url": "https://ftp.ncbi.nlm.nih.gov/refseq/TargetedLoci/Bacteria/bacteria.16SrRNA.gbff.gz",
+          "download_page": "https://ftp.ncbi.nlm.nih.gov/refseq/TargetedLoci/Bacteria/",
+          "version": "NCBI RefSeq Targeted Loci Bacteria 16S rRNA",
+          "access_date": "2026-12-01",
+          "license": "NCBI public domain / see NCBI disclaimer",
+          "citation": "NCBI RefSeq Targeted Loci Project",
+          "provenance_status": "downloaded"
+        },
+        {
+          "role": "rankedlineage",
+          "path": "assets/raw/tax/ncbi_taxdump/new_taxdump/rankedlineage.dmp",
+          "url": "https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/new_taxdump/new_taxdump.tar.gz",
+          "download_page": "https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/new_taxdump/",
+          "version": "NCBI new_taxdump",
+          "access_date": "2026-12-01",
+          "license": "NCBI public domain / see NCBI disclaimer",
+          "citation": "NCBI Taxonomy",
+          "provenance_status": "downloaded"
+        }
+      ],
+      "transform": "refseq16s_markers"
+    },
+    {
+      "id": "domain",
+      "kind": "fasta",
+      "target": "domain_marker_panel.fasta",
+      "header_fields": [
+        "source",
+        "domain_id",
+        "domain_name"
+      ],
+      "allowed": {
+        "source": [
+          "Pfam",
+          "TIGRFAM",
+          "CDD",
+          "SUPERFAMILY"
+        ]
+      },
+      "inputs": [
+        {
+          "role": "primary",
+          "path": "assets/raw/domain/smoke_text/domain_marker_panel.fasta",
+          "url": null,
+          "download_page": null,
+          "version": null,
+          "license": null,
+          "citation": null,
+          "provenance_status": "smoke-test"
+        }
+      ],
+      "notes": "Legacy blastn marker fallback (--domain-mode blastn). Default runtime mode is hmm using Pfam-A HMM."
+    },
+    {
+      "id": "domain_metadata",
+      "kind": "tsv",
+      "target": "domain_metadata.tsv",
+      "header_fields": [
+        "domain_id",
+        "domain_name",
+        "domain_type",
+        "clan_id",
+        "ga_sequence",
+        "ga_domain",
+        "model_length",
+        "pfam_accession",
+        "description"
+      ],
+      "allowed": {},
+      "transform": "pfam_hmm_dat",
+      "key_fields": [
+        "domain_id"
+      ],
+      "has_header": false,
+      "inputs": [
+        {
+          "role": "metadata",
+          "path": "assets/raw/domain/current_release/Pfam-A.hmm.dat/Pfam-A.hmm.dat",
+          "url": null,
+          "download_page": "https://ftp.ebi.ac.uk/pub/databases/Pfam/current_release/",
+          "sha256": "c9bf90670ffb7d95d04d82336ae6078c81fe7fee338457c32a949acbbe003a97",
+          "version": "Pfam 39.0 (2026-09)",
+          "access_date": "2026-12-01",
+          "license": "CC0 1.0",
+          "citation": "Mistry et al. 2021, Nucleic Acids Research, doi:10.1093/nar/gkaa913",
+          "provenance_status": "downloaded"
+        }
+      ],
+      "notes": "Pfam-A.hmm.dat metadata panel; one row per Pfam entry, keyed by unversioned PF accession."
+    },
+    {
+      "id": "taxonomy_map",
+      "kind": "tsv",
+      "target": "taxonomy.tsv",
+      "header_fields": [
+        "accession",
+        "species"
+      ],
+      "allowed": {},
+      "has_header": false,
+      "inputs": [
+        {
+          "role": "fna",
+          "path": "assets/raw/tax/refseq16s/archaea.16SrRNA.fna/archaea.16SrRNA.fna",
+          "url": "https://ftp.ncbi.nlm.nih.gov/refseq/TargetedLoci/Archaea/archaea.16SrRNA.fna.gz",
+          "download_page": "https://ftp.ncbi.nlm.nih.gov/refseq/TargetedLoci/Archaea/",
+          "version": "NCBI RefSeq Targeted Loci Archaea 16S rRNA",
+          "access_date": "2026-12-01",
+          "license": "NCBI public domain / see NCBI disclaimer",
+          "citation": "NCBI RefSeq Targeted Loci Project",
+          "provenance_status": "downloaded"
+        },
+        {
+          "role": "fna",
+          "path": "assets/raw/tax/refseq16s/bacteria.16SrRNA.fna/bacteria.16SrRNA.fna",
+          "url": "https://ftp.ncbi.nlm.nih.gov/refseq/TargetedLoci/Bacteria/bacteria.16SrRNA.fna.gz",
+          "download_page": "https://ftp.ncbi.nlm.nih.gov/refseq/TargetedLoci/Bacteria/",
+          "version": "NCBI RefSeq Targeted Loci Bacteria 16S rRNA",
+          "access_date": "2026-12-01",
+          "license": "NCBI public domain / see NCBI disclaimer",
+          "citation": "NCBI RefSeq Targeted Loci Project",
+          "provenance_status": "downloaded"
+        },
+        {
+          "role": "gbff",
+          "path": "assets/raw/tax/refseq16s/archaea.16SrRNA.gbff/archaea.16SrRNA.gbff",
+          "url": "https://ftp.ncbi.nlm.nih.gov/refseq/TargetedLoci/Archaea/archaea.16SrRNA.gbff.gz",
+          "download_page": "https://ftp.ncbi.nlm.nih.gov/refseq/TargetedLoci/Archaea/",
+          "version": "NCBI RefSeq Targeted Loci Archaea 16S rRNA",
+          "access_date": "2026-12-01",
+          "license": "NCBI public domain / see NCBI disclaimer",
+          "citation": "NCBI RefSeq Targeted Loci Project",
+          "provenance_status": "downloaded"
+        },
+        {
+          "role": "gbff",
+          "path": "assets/raw/tax/refseq16s/bacteria.16SrRNA.gbff/bacteria.16SrRNA.gbff",
+          "url": "https://ftp.ncbi.nlm.nih.gov/refseq/TargetedLoci/Bacteria/bacteria.16SrRNA.gbff.gz",
+          "download_page": "https://ftp.ncbi.nlm.nih.gov/refseq/TargetedLoci/Bacteria/",
+          "version": "NCBI RefSeq Targeted Loci Bacteria 16S rRNA",
+          "access_date": "2026-12-01",
+          "license": "NCBI public domain / see NCBI disclaimer",
+          "citation": "NCBI RefSeq Targeted Loci Project",
+          "provenance_status": "downloaded"
+        },
+        {
+          "role": "rankedlineage",
+          "path": "assets/raw/tax/ncbi_taxdump/new_taxdump/rankedlineage.dmp",
+          "url": "https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/new_taxdump/new_taxdump.tar.gz",
+          "download_page": "https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/new_taxdump/",
+          "version": "NCBI new_taxdump",
+          "access_date": "2026-12-01",
+          "license": "NCBI public domain / see NCBI disclaimer",
+          "citation": "NCBI Taxonomy",
+          "provenance_status": "downloaded"
+        }
+      ],
+      "transform": "refseq16s_markers"
+    }
+  ],
+  "sources": [
+    {
+      "panel_id": "mrg",
+      "role": "sequences",
+      "path": "assets/raw/mrg/bacmet2.0/BacMet2_EXP_database.fasta",
+      "url": null,
+      "download_page": "http://bacmet.biomedicine.gu.se/download_temporary.html",
+      "sha256": "e62756aafc1c653cdd1408fdbf558fd396ce1ef7ad99f2af50b0a6b67d00dd45",
+      "version": "BacMet 2.0 (11 March 2018)",
+      "access_date": "2026-11-30",
+      "license": "official site: Copyright (c) 2013-2018 All rights reserved; redistribution terms not confirmed",
+      "citation": "Pal et al. 2014, Nucleic Acids Research, doi:10.1093/nar/gkt1252",
+      "provenance_status": "downloaded",
+      "used_by": []
+    },
+    {
+      "panel_id": "mrg",
+      "role": "mapping",
+      "path": "assets/raw/mrg/bacmet2.0/BacMet2_EXP.753.mapping.txt",
+      "url": null,
+      "download_page": "http://bacmet.biomedicine.gu.se/download_temporary.html",
+      "sha256": "d7f18a9a2b9bb5ae12a906dd37bef43147158e8ec43ecbe300f2c6776f374f8e",
+      "version": "BacMet 2.0 (11 March 2018)",
+      "access_date": "2026-11-30",
+      "license": "official site: Copyright (c) 2013-2018 All rights reserved; redistribution terms not confirmed",
+      "citation": "Pal et al. 2014, Nucleic Acids Research, doi:10.1093/nar/gkt1252",
+      "provenance_status": "downloaded",
+      "used_by": []
+    },
+    {
+      "panel_id": "tax",
+      "role": "archive",
+      "path": "assets/raw/tax/ncbi_taxdump/new_taxdump.tar.gz",
+      "url": "https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/new_taxdump/new_taxdump.tar.gz",
+      "download_page": "https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/new_taxdump/",
+      "sha256": "63f89e2869fbcfbe00cdd3d690a6a152c6731473ea5aba2593cc4c5e27d227c3",
+      "version": "NCBI new_taxdump",
+      "access_date": "2026-12-01",
+      "license": "NCBI public domain / see NCBI disclaimer",
+      "citation": "NCBI Taxonomy",
+      "provenance_status": "downloaded",
+      "used_by": [
+        "tax",
+        "taxonomy_map"
+      ]
+    },
+    {
+      "panel_id": "tax",
+      "role": "archive",
+      "path": "assets/raw/tax/accession2taxid/nucl_gb.accession2taxid.gz",
+      "url": "https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/accession2taxid/nucl_gb.accession2taxid.gz",
+      "download_page": "https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/accession2taxid/",
+      "sha256": "917bccc3edf8d4e8f93edc8f6976c7971edb30567d4ebe99e0d3ceacdb4c8154",
+      "version": "NCBI nucl_gb.accession2taxid",
+      "access_date": "2026-12-01",
+      "license": "NCBI public domain / see NCBI disclaimer",
+      "citation": "NCBI Taxonomy accession2taxid",
+      "provenance_status": "downloaded",
+      "used_by": []
+    },
+    {
+      "panel_id": "mge",
+      "role": "archive",
+      "path": "assets/raw/mge/tnc/nc_tncentral.fa.zip",
+      "url": null,
+      "download_page": "https://tncentral.ncc.unesp.br/download.html",
+      "sha256": "1304fd8cb390a7801a339e88b25210de85357ebe4372f710e75ac30867980102",
+      "version": "TnCentral non-redundant FASTA zip (downloaded 2026-12-01)",
+      "access_date": "2026-12-01",
+      "license": "CC BY 4.0",
+      "citation": "Ross et al. 2021, Nucleic Acids Research, doi:10.1093/nar/gkab1024",
+      "provenance_status": "downloaded",
+      "used_by": [
+        "mge"
+      ],
+      "redistribution": "allowed"
+    },
+    {
+      "panel_id": "mge",
+      "role": "archive",
+      "path": "assets/raw/mge/tnc+isfinder/nc_tncentral_isfinder.fa.zip",
+      "url": null,
+      "download_page": "https://tncentral.ncc.unesp.br/download.html",
+      "sha256": "607fb4bf2cb6573aeea92e35e42f1fa41605282ce0d8eece693883a71417ee8b",
+      "version": "TnCentral+ISfinder composite zip (downloaded 2026-12-01)",
+      "access_date": "2026-12-01",
+      "license": "ISfinder: non-commercial research only; redistribution prohibited. TnCentral portion: CC BY 4.0",
+      "citation": "Ross et al. 2021, Nucleic Acids Research; Siguier et al. 2006, Nucleic Acids Research (ISfinder)",
+      "provenance_status": "downloaded",
+      "used_by": [],
+      "redistribution": "prohibited",
+      "notes": "Local-only archive; do not redistribute."
+    },
+    {
+      "panel_id": "domain_hmm",
+      "role": "archive",
+      "path": "assets/raw/domain/current_release/Pfam-A.hmm.gz",
+      "url": "https://ftp.ebi.ac.uk/pub/databases/Pfam/current_release/Pfam-A.hmm.gz",
+      "download_page": "https://ftp.ebi.ac.uk/pub/databases/Pfam/current_release/",
+      "sha256": "277356d1ceeba7ed3fc554bfe0ad58fdd87e52c26c1cf490cc90610dbc098f0e",
+      "version": "Pfam 39.0 (2026-09)",
+      "access_date": "2026-12-01",
+      "license": "CC0 1.0",
+      "citation": "Mistry et al. 2021, Nucleic Acids Research, doi:10.1093/nar/gkaa913",
+      "provenance_status": "downloaded",
+      "used_by": [
+        "domain_hmm"
+      ],
+      "notes": "Used by build-db --domain-hmm: decompressed to db/domain.hmm, pressed with hmmpress, then optionally removed."
+    },
+    {
+      "panel_id": "domain_metadata",
+      "role": "archive",
+      "path": "assets/raw/domain/current_release/Pfam-A.hmm.dat.gz",
+      "url": "https://ftp.ebi.ac.uk/pub/databases/Pfam/current_release/Pfam-A.hmm.dat.gz",
+      "download_page": "https://ftp.ebi.ac.uk/pub/databases/Pfam/current_release/",
+      "sha256": "31b1af360c8c54dcb34ce84e740b13f8c0ecc3537d36d0f8dc7b4161fe85b13c",
+      "version": "Pfam 39.0 (2026-09)",
+      "access_date": "2026-12-01",
+      "license": "CC0 1.0",
+      "citation": "Mistry et al. 2021, Nucleic Acids Research, doi:10.1093/nar/gkaa913",
+      "provenance_status": "downloaded",
+      "used_by": [
+        "domain_metadata"
+      ]
+    },
+    {
+      "panel_id": "domain_metadata",
+      "role": "version",
+      "path": "assets/raw/domain/current_release/Pfam.version.gz",
+      "url": "https://ftp.ebi.ac.uk/pub/databases/Pfam/current_release/Pfam.version.gz",
+      "download_page": "https://ftp.ebi.ac.uk/pub/databases/Pfam/current_release/",
+      "sha256": "2853df95ec829ffaf73d923ee15b861fb353c6dc5838dba7aecaebf4093a092e",
+      "version": "Pfam 39.0 (2026-09)",
+      "access_date": "2026-12-01",
+      "license": "CC0 1.0",
+      "citation": "Mistry et al. 2021, Nucleic Acids Research, doi:10.1093/nar/gkaa913",
+      "provenance_status": "downloaded",
+      "used_by": [
+        "domain_metadata",
+        "domain_hmm"
+      ]
+    }
+  ],
+  "deprecated": [
+    {
+      "path": "assets/domain_kmers.tsv",
+      "reason": "legacy k-mer path; current search uses domain_marker_panel.fasta"
+    }
+  ]
+}

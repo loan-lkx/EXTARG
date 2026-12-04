@@ -8,13 +8,12 @@ from dataclasses import dataclass
 
 from extarg.evidence.arg import ArgCall
 from extarg.evidence.domain import DomainCall, DomainHit, DomainProfile, DomainSource
-from extarg.evidence.mge import MGEHit, MGEProfile, MGEType, MgeSegment
-from extarg.evidence.mrg import MRGHit, MRGProfile, MRGType, MrgSegment
+from extarg.evidence.mge import MGEHit, MGEProfile, MgeSegment, MGEType
+from extarg.evidence.mrg import MRGHit, MRGProfile, MrgSegment, MRGType
 from extarg.evidence.synteny import (
     SyntenyFeature,
     SyntenyProfile,
     SyntenyScore,
-    SyntenySignal,
     classify_signal,
     compute_composite,
     score_domain,
@@ -22,7 +21,7 @@ from extarg.evidence.synteny import (
     score_mrg,
     score_tax,
 )
-from extarg.evidence.taxonomy import TaxAssignment, TaxProfile, TaxRank, TaxonCandidate
+from extarg.evidence.taxonomy import TaxAssignment, TaxonCandidate, TaxProfile, TaxRank
 from extarg.score.features import FeatureBundle
 
 Profile = MGEProfile | MRGProfile | TaxProfile | DomainProfile | SyntenyProfile

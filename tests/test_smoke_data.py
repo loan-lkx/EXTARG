@@ -1,7 +1,6 @@
 import importlib.util
 from pathlib import Path
 
-
 MODULE_PATH = Path(__file__).resolve().parents[1] / "scripts" / "make_smoke_data.py"
 SPEC = importlib.util.spec_from_file_location("extarg_make_smoke_data", MODULE_PATH)
 smoke = importlib.util.module_from_spec(SPEC)

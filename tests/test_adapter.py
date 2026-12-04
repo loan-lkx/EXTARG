@@ -5,8 +5,8 @@ from __future__ import annotations
 from extarg.assemble.contigs import LocalContig
 from extarg.evidence import adapter
 from extarg.evidence.domain import DomainHit, DomainProfile, DomainSource
-from extarg.evidence.mge import MGEHit, MGEProfile, MGEType, MgeSegment
-from extarg.evidence.mrg import MRGHit, MRGProfile, MRGType, MrgSegment
+from extarg.evidence.mge import MGEHit, MGEProfile, MgeSegment, MGEType
+from extarg.evidence.mrg import MRGHit, MRGProfile, MrgSegment, MRGType
 from extarg.evidence.synteny import SyntenySignal, build_synteny_profiles
 from extarg.evidence.taxonomy import TaxAssignment, TaxProfile, TaxRank
 from extarg.score.features import FeatureBundle

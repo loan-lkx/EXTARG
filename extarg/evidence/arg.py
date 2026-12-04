@@ -1,24 +1,21 @@
-﻿"""ARG identity confirmation and family/allele assignment for probes."""
+"""ARG identity confirmation and family/allele assignment for probes."""
 
 from __future__ import annotations
 
 import csv
 from dataclasses import dataclass
-
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from extarg.assemble.contigs import LocalContig
 from extarg.common.blast import (
     AlignmentRow,
-    BlastHit,
     BlastRunner,
     parse_tabular,
     run_blastn,
 )
 from extarg.common.fastx import read_fastx
 from extarg.evidence import io_utils
-
 from extarg.seeds.panel import SeedEntry
 from extarg.seeds.probe import Probe
 

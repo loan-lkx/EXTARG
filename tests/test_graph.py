@@ -1,4 +1,4 @@
-﻿from extarg.assemble.contigs import LocalContig
+from extarg.assemble.contigs import LocalContig
 from extarg.assemble.graph import (
     DeBruijnGraph,
     build_de_bruijn,
@@ -8,7 +8,6 @@ from extarg.assemble.graph import (
     resolve_bubbles,
     trim_tips,
 )
-
 
 
 def C(seq, cid="c1"):

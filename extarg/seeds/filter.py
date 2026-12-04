@@ -1,8 +1,8 @@
-﻿"""Candidate probe filtering utilities."""
+"""Candidate probe filtering utilities."""
 
 from __future__ import annotations
 
-from typing import Dict, List, Set, Tuple
+from typing import List, Set, Tuple
 
 from extarg.seeds.probe import Probe
 

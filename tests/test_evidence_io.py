@@ -13,7 +13,7 @@ from extarg.evidence.domain import DomainHit, DomainSource
 from extarg.evidence.mge import MGEHit, MGEType
 from extarg.evidence.mrg import MRGHit, MRGType
 from extarg.evidence.synteny import SyntenyProfile, SyntenyScore, SyntenySignal
-from extarg.evidence.taxonomy import TaxAssignment, TaxRank, TaxonCandidate
+from extarg.evidence.taxonomy import TaxAssignment, TaxonCandidate, TaxRank
 
 
 def _contig(contig_id: str = "c1", length: int = 200) -> LocalContig:

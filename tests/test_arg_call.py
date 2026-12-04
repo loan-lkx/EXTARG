@@ -8,8 +8,8 @@ import pytest
 
 from extarg.common.blast import AlignmentRow
 from extarg.evidence import arg
-from extarg.seeds.panel import SeedEntry
 from extarg.score import attribution
+from extarg.seeds.panel import SeedEntry
 
 
 def _row(

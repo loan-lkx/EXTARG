@@ -11,8 +11,8 @@ from extarg.assemble.contigs import LocalContig
 from extarg.evidence import io_utils
 from extarg.evidence.arg import ArgCall
 from extarg.evidence.domain import DomainHit, DomainProfile, DomainSource
-from extarg.evidence.mge import MGEHit, MGEProfile, MGERegion, MGEType, MgeSegment
-from extarg.evidence.mrg import MRGHit, MRGProfile, MRGType, MrgSegment
+from extarg.evidence.mge import MGEHit, MGEProfile, MGERegion, MgeSegment, MGEType
+from extarg.evidence.mrg import MRGHit, MRGProfile, MrgSegment, MRGType
 from extarg.evidence.taxonomy import TaxAssignment, TaxProfile, TaxRank
 
 

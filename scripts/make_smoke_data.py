@@ -134,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
     for name, path in paths.items():
         print(f"  {name}: {path}")
     print("\n建议（需 PATH 中有 makeblastdb/blastn/blastx）：")
-    print(f"  extarg build-db --db smoke_db \\")
+    print("  extarg build-db --db smoke_db \\")
     print(f"    --arg-fasta {paths['arg_panel']} \\")
     print(f"    --tax-marker-fasta {paths['tax_marker_panel']} \\")
     print(f"    --taxonomy {paths['taxonomy']} \\")

@@ -1,4 +1,4 @@
-﻿"""Probe coverage evaluation against a minimizer index."""
+"""Probe coverage evaluation against a minimizer index."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-﻿from extarg.assemble.graph import DeBruijnGraph, GraphEdge, LocalGraph
+from extarg.assemble.graph import DeBruijnGraph, GraphEdge, LocalGraph
 from extarg.assemble.pathex import (
     AssemblyPath,
     PathConstraint,
@@ -10,7 +10,6 @@ from extarg.assemble.pathex import (
     select_path,
     select_paths,
 )
-
 
 
 def linear_graph():

@@ -213,7 +213,6 @@ def compute_confidence_summary(
         backend = "pure_python"
 
     summary: dict[str, Any] = {
-        "sample": sample,
         "thresholds": {
             "high": HIGH_CONFIDENCE_THRESHOLD,
             "medium": MEDIUM_CONFIDENCE_THRESHOLD,

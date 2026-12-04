@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 
 from extarg.assemble.graph import DeBruijnGraph
 from extarg.assemble.pathex import PathConstraint
@@ -13,7 +13,6 @@ from extarg.assemble.walk import (
 )
 from extarg.common.fastx import SequenceRecord
 from extarg.seeds.probe import Probe
-
 
 
 def P(seq, ref="ref", pos=0):

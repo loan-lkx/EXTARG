@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Callable, TypeVar
 
 from extarg.evidence import adapter, arg, domain, io_utils, mge, mrg, synteny, taxonomy
-from extarg.evidence.arg import ARGHit, ArgCall
+from extarg.evidence.arg import ArgCall, ARGHit
 from extarg.evidence.domain import DomainCall, DomainHit
 from extarg.evidence.mge import MGEHit, MgeSegment
 from extarg.evidence.mrg import MRGHit, MrgSegment

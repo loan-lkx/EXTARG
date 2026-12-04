@@ -6,10 +6,16 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+.ruff_cache/
 .idea/
 
 # 第三方资产与本地生成数据（通过 scripts/build_assets.py fetch 获取）
-/assets/
+# 仅跟踪获取配置，原始数据与派生面板不入库
+/assets/*
+!/assets/sources.json
 /smoke_data/
 /smoke_db/
 /smoke_out/

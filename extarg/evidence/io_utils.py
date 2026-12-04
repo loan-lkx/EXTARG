@@ -7,7 +7,7 @@ import json
 from collections.abc import Iterable, Iterator, Sequence
 from enum import Enum
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 MISSING = "."
 
@@ -85,13 +85,6 @@ def parse_str(text: str, field: str) -> str:
     """解析必填字符串字段。"""
     if text == MISSING:
         raise EvidenceIOError(f"字段 {field} 不能为空")
-    return _unescape_text(text)
-
-
-def parse_optional_str(text: str, field: str) -> str | None:
-    """解析可空字符串字段。"""
-    if text == MISSING:
-        return None
     return _unescape_text(text)
 
 

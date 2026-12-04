@@ -1,4 +1,3 @@
-from extarg.seeds.probe import Probe
 from extarg.seeds.filter import (
     apply_filters,
     deduplicate_probes,
@@ -6,6 +5,7 @@ from extarg.seeds.filter import (
     filter_redundant,
     filter_self_complementary,
 )
+from extarg.seeds.probe import Probe
 
 
 def P(seq, ref="r", pos=0, strand="+"):

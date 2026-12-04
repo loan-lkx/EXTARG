@@ -1,8 +1,7 @@
-﻿"""Replicon abundance estimation from aligned read counts."""
+"""Replicon abundance estimation from aligned read counts."""
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Dict, List

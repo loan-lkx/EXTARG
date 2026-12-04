@@ -6,6 +6,7 @@ import argparse
 from pathlib import Path
 
 from extarg import __version__, pipeline
+from extarg.assemble.graph import DEFAULT_MIN_COVERAGE
 
 
 def _positive_int(value: str) -> int:
@@ -89,12 +90,11 @@ def _add_pipeline_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--resume", action="store_true", help="依据状态日志跳过已完成步骤")
     parser.add_argument("--k-long", type=_k_list, default="31,55", help="长 k-mer 探针长度")
     parser.add_argument("--k-short", type=_k_list, default="21", help="短 k-mer 读段直检长度")
-    parser.add_argument("--max-radius", type=_positive_int, default=5000, help="侧翼邻域搜索半径")
     parser.add_argument("--min-support", type=_positive_int, default=2, help="最小读段支持数")
     parser.add_argument("--no-assemble", action="store_true", help="跳过局部种子邻域组装（默认开启，非全样本组装）")
     parser.add_argument("--kmer-size", type=_positive_int, default=None, help="局部组装 de Bruijn k-mer 大小，默认取首个 k-long")
-    parser.add_argument("--min-coverage", type=_positive_int, default=1, help="局部组装边/分支最低覆盖度")
-    parser.add_argument("--neighborhood-size", type=_positive_int, default=5000, help="ARG seed 上下游邻域总长度上限")
+    parser.add_argument("--min-coverage", type=_positive_int, default=DEFAULT_MIN_COVERAGE, help="局部组装边/分支最低覆盖度")
+    parser.add_argument("--neighborhood-size", type=_positive_int, default=pipeline.DEFAULT_NEIGHBORHOOD_SIZE, help="ARG seed 上下游邻域总长度上限")
     parser.add_argument("--overwrite-assemble", action="store_true", help="覆盖已有 contigs.fasta 与 assembly_report.json")
     parser.add_argument("--model", type=Path, default=None, help="证据权重配置 JSON")
     parser.add_argument("--ablate", default="", help="逗号分隔的待关闭证据项")
@@ -200,7 +200,6 @@ def build_parser() -> argparse.ArgumentParser:
     mine.add_argument("--r2", type=Path, default=None, help="兼容旧参数：第二端序列")
     mine.add_argument("--db", type=Path, default=None, help="兼容旧参数：参考库目录")
     mine.add_argument("--k-short", type=_k_list, default="21")
-    mine.add_argument("--max-radius", type=_positive_int, default=5000)
     mine.add_argument("--min-support", type=_positive_int, default=2)
     _add_runtime_args(mine)
     mine.add_argument("--overwrite", action="store_true", help="覆盖已有 recruit.tsv 并强制重跑")
@@ -222,8 +221,8 @@ def build_parser() -> argparse.ArgumentParser:
     assemble.add_argument("--probe", type=Path, default=None, help="probe.tsv，默认 <run_dir>/probe.tsv")
     assemble.add_argument("--recruit", type=Path, default=None, help="recruit.tsv，默认 <run_dir>/recruit.tsv")
     assemble.add_argument("--kmer-size", type=_positive_int, default=None, help="de Bruijn k-mer 大小，默认取首个 k-long")
-    assemble.add_argument("--min-coverage", type=_positive_int, default=1, help="边/分支最低覆盖度")
-    assemble.add_argument("--neighborhood-size", type=_positive_int, default=5000, help="seed 上下游邻域总长度上限")
+    assemble.add_argument("--min-coverage", type=_positive_int, default=DEFAULT_MIN_COVERAGE, help="边/分支最低覆盖度")
+    assemble.add_argument("--neighborhood-size", type=_positive_int, default=pipeline.DEFAULT_NEIGHBORHOOD_SIZE, help="seed 上下游邻域总长度上限")
     assemble.add_argument("--assemble-output", type=Path, default=None, help="contigs FASTA 路径，默认 <run_dir>/contigs.fasta")
     assemble.add_argument("--assembly-report", type=Path, default=None, help="质检报告路径，默认 <run_dir>/assembly_report.json")
     _add_runtime_args(assemble)

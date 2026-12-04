@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from extarg.common import blast, journal
 from extarg import pipeline
+from extarg.common import blast, journal
 
 
 def _params(tmp_path: Path, **overrides: object) -> dict[str, object]:

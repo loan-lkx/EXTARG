@@ -1,6 +1,5 @@
-﻿import pytest
 
-from extarg.evidence.arg import ARGAssignment, ARGHit, assign_arg, batch_assign, compute_coverage
+from extarg.evidence.arg import ARGHit, assign_arg, batch_assign, compute_coverage
 from extarg.seeds.probe import Probe
 
 

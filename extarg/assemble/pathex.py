@@ -1,11 +1,10 @@
-﻿"""Branch path enumeration, scoring, and selection on local de Bruijn graphs."""
+"""Branch path enumeration, scoring, and selection on local de Bruijn graphs."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
-from extarg.assemble.contigs import LocalContig
 from extarg.assemble.graph import DeBruijnGraph
 
 DEFAULT_LENGTH_WEIGHT = 0.3

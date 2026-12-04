@@ -41,7 +41,7 @@ docker build -t extarg .
 docker run --rm -v "$PWD:/work" extarg --help
 ```
 
-镜像基于 `python:3.11-slim`，并安装固定版本的 `ncbi-blast+` 与 `hmmer`；也可用 conda：
+镜像基于 micromamba，按 `environment.yml` 固定 `blast=2.12` 与 `hmmer=3.4`；CI 会构建镜像并跑容器内 BLAST/HMMER 冒烟。也可本地 conda：
 
 ```bash
 conda env create -f environment.yml
@@ -49,7 +49,7 @@ conda env create -f environment.yml
 
 ### 原始数据与面板获取
 
-`assets/` 不随源码分发（见 `THIRD_PARTY_LICENSES.md`）。从克隆到可运行：
+`assets/` 不随源码分发（见 `THIRD_PARTY_LICENSES.md`），但 `assets/sources.json` 会随源码分发。从克隆到可运行：
 
 ```bash
 # 1) 下载可自动获取的来源并校验 SHA256；缺 URL 的来源会打印官方下载页
@@ -60,7 +60,7 @@ python scripts/build_assets.py normalize --config assets/sources.json
 python scripts/build_assets.py validate --config assets/sources.json
 ```
 
-`fetch` 默认跳过哈希一致的已存在文件，`--force` 强制重下，`--normalize` 在下载校验通过后立即归一化。注意 BacMet2 与 ISfinder 的再分发条款未确认/禁止，请勿再分发由它们派生的面板。
+`fetch` 默认跳过哈希一致的已存在文件，`--force` 强制重下，`--normalize` 在下载校验通过后立即归一化；只要仍有需手动下载的来源，`fetch` 退出码为 2。逐步操作、目标路径、许可证与已知 SHA256 见 [`docs/ASSET_ACQUISITION.md`](docs/ASSET_ACQUISITION.md)。注意 BacMet2 与 ISfinder 的再分发条款未确认/禁止，请勿再分发由它们派生的面板。
 
 ### 合成数据冒烟（无需真实数据库）
 
@@ -120,7 +120,7 @@ extarg run S1 \
   --ref-db assets/panels/arg_panel_env.fasta \
   --threads 8 --seed 0 --resume \
   --k-long 31,55 --k-short 21 \
-  --max-radius 5000 --min-support 2 \
+  --min-support 2 \
   --ablate mge,mrg,domain \
   --run-build-db \
   --run-probe --overwrite-probe \
@@ -225,16 +225,16 @@ extarg/
   evidence/              ARG/丰度/MGE/MRG/分类注释/保守结构域/共定位
   score/                 特征、评分、归属、置信
   report/                JSON 结构、SVG、HTML
-assets/                   来源配置、原始数据、归一化面板与校验清单
+assets/                   来源配置、原始数据、归一化面板与校验清单（gitignore，需 fetch）
 scripts/                  资产获取/归一化、Pfam 开发子集构建、合成冒烟数据生成
 tests/                    内嵌单元、链路与端到端测试
 Dockerfile                固定 BLAST+/HMMER 的可复现镜像
 environment.yml           conda 环境（固定外部工具版本）
 LICENSE                   项目 MIT 许可
 THIRD_PARTY_LICENSES.md   第三方数据许可与再分发边界
-EXTARG_CONTEXT.md         当前状态、模块清单与恢复口径
-EXTARG_VALIDATION.md      环境、命令、原始结果与复现边界
-EXTARG_CHANGELOG.md       逐轮变更时间线
+EXTARG_CONTEXT.md         当前状态、模块清单与恢复口径（gitignore，本地工作备忘录）
+EXTARG_VALIDATION.md      环境、命令、原始结果与复现边界（gitignore，本地验证记录）
+EXTARG_CHANGELOG.md       逐轮变更时间线（gitignore，本地变更时间线）
 EXTARG_SNAPSHOT.html      静态状态快照（gitignore）
 ```
 
@@ -244,11 +244,15 @@ EXTARG_SNAPSHOT.html      静态状态快照（gitignore）
 python -m pytest -q
 ```
 
-当前基线（2026-12-04）：`python -m pytest -q` → **385 passed**；47 个 extarg 模块、27 处 `raise NotImplementedError` 护栏。发布相关新增了 `LICENSE`、`THIRD_PARTY_LICENSES.md`、`Dockerfile`、`environment.yml`、`.github/workflows/ci.yml`、`scripts/make_smoke_data.py` 与资产 `fetch` 的哈希校验/跳过能力。
+当前基线（2026-12-04）：`python -m pytest -q` → **385 passed**；`ruff check extarg tests scripts` 通过；覆盖率 90%（`pytest --cov=extarg`）；47 个 extarg 模块、27 处 `raise NotImplementedError` 护栏。发布相关新增了 `LICENSE`、`THIRD_PARTY_LICENSES.md`、`Dockerfile`、`environment.yml`、`.github/workflows/ci.yml`、`scripts/make_smoke_data.py` 与资产 `fetch` 的哈希校验/跳过能力。
 
 ## 验证记录
 
 环境、HMMER 冒烟、全 Pfam 建库/扫描、管线端到端、725 条开发子集及 6-hit 交叉命中解释，见 `EXTARG_VALIDATION.md`。
+
+## 引用
+
+软件引用元数据见 [`CITATION.cff`](CITATION.cff)；版本变更见 [`CHANGELOG.md`](CHANGELOG.md)，0.1.0 发布边界见 [`docs/RELEASE_NOTES_0.1.0.md`](docs/RELEASE_NOTES_0.1.0.md)。
 
 ## 许可
 

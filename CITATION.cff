@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use EXTARG, please cite this software."
+title: "EXTARG: EXTreme-environment ARG locus attribution toolkit"
+abstract: >-
+  EXTARG attributes antibiotic resistance genes in extreme-environment
+  metagenomes by combining seed probing, local assembly, homology search,
+  synteny evidence, and confidence calibration.
+type: software
+authors:
+  - family-names: "loan"
+version: "0.1.0"
+date-released: "2026-12-04"
+license: MIT
+repository-code: "https://gitee.com/loanlkx/extarg"
+keywords:
+  - bioinformatics
+  - metagenomics
+  - antibiotic resistance
+  - ARG
+  - locus attribution

@@ -8,7 +8,8 @@ from typing import Any
 
 from extarg.evidence import arg, domain, mge, mrg, synteny, taxonomy
 from extarg.report import html as html_renderer
-from extarg.report import schema, svg as svg_renderer
+from extarg.report import schema
+from extarg.report import svg as svg_renderer
 from extarg.score import attribution
 
 NA = "NA"

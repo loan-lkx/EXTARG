@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-from extarg.common import journal
 from extarg.evidence import arg, domain, mge, mrg, synteny, taxonomy
 from extarg.evidence.domain import DomainHit, DomainSource
 from extarg.evidence.mge import MGEHit, MGEType

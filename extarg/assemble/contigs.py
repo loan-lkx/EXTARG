@@ -1,4 +1,4 @@
-﻿"""Local contig extraction around seed positions."""
+"""Local contig extraction around seed positions."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from extarg.common.fastx import ReadFiles, SequenceRecord, read_fastx
+from extarg.common.fastx import SequenceRecord, read_fastx
 from extarg.seeds.probe import Probe
 
 DEFAULT_ASSEMBLY_REPORT_NAME = "assembly_report.json"

@@ -1,4 +1,4 @@
-﻿"""Export utilities for filtered probe sets."""
+"""Export utilities for filtered probe sets."""
 
 from __future__ import annotations
 

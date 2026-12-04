@@ -1,8 +1,7 @@
-﻿"""Local de Bruijn graph construction, pruning, and bubble merging."""
+"""Local de Bruijn graph construction, pruning, and bubble merging."""
 
 from __future__ import annotations
 
-from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
@@ -479,33 +478,4 @@ def resolve_bubbles(
     resolved = merge_bubbles(graph, max_bubble_length=max_bubble_length)
     ambiguous = _has_branching_bubble(resolved, max_bubble_length)
     return BubbleResolution(resolved, ambiguous)
-
-
-# Legacy stubs retained for compatibility with existing modules.
-
-
-
-def build_debruijn_graph_legacy(reads: List[object], k: int) -> DeBruijnGraph:
-    """Build a local graph from recruited reads using the canonical builder."""
-    return build_de_bruijn(reads, k=k)
-
-
-def trim_tips_legacy(graph: LocalGraph, coverage_floor: float) -> DeBruijnGraph:
-    """Trim low-coverage tip branches from an id-based legacy graph."""
-    converted = DeBruijnGraph(k=2)
-    for edge in graph.edges:
-        converted.edge_counts[(str(edge.source), str(edge.target))] = int(coverage_floor)
-        converted.edges.setdefault(str(edge.source), set()).add(str(edge.target))
-        converted.edges.setdefault(str(edge.target), set())
-    return trim_tips(converted, min_coverage=coverage_floor + 1)
-
-
-def merge_bubbles_legacy(graph: LocalGraph) -> DeBruijnGraph:
-    """Merge simple bubble structures in an id-based legacy graph."""
-    converted = DeBruijnGraph(k=2)
-    for edge in graph.edges:
-        converted.edge_counts[(str(edge.source), str(edge.target))] = max(1, int(edge.coverage))
-        converted.edges.setdefault(str(edge.source), set()).add(str(edge.target))
-        converted.edges.setdefault(str(edge.target), set())
-    return merge_bubbles(converted)
 

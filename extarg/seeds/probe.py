@@ -1,12 +1,12 @@
-﻿"""Probe core types and candidate probe extraction."""
+"""Probe core types and candidate probe extraction."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Tuple
 
-from extarg.common.fastx import FastxRecord, ReadFiles, read_fastx
+from extarg.common.fastx import ReadFiles, read_fastx
 from extarg.common.kmer import canonical as canonical_kmer
 from extarg.common.sampling import SamplePlan
 from extarg.seeds.panel import SeedEntry

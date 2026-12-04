@@ -1,4 +1,4 @@
-﻿import json
+import json
 import tempfile
 from pathlib import Path
 
@@ -12,7 +12,6 @@ from extarg.assemble.contigs import (
 )
 from extarg.common.fastx import SequenceRecord
 from extarg.seeds.probe import Probe
-
 
 
 def P(seq="ACGT", ref="ref1", pos=0, strand="+"):

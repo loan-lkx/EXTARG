@@ -1,4 +1,4 @@
-﻿"""Minimizer-based seed index construction and seed matching."""
+"""Minimizer-based seed index construction and seed matching."""
 
 from __future__ import annotations
 
