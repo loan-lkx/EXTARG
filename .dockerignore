@@ -1,0 +1,17 @@
+.git
+.gitignore
+.github
+.venv
+.idea
+.pytest_cache
+__pycache__
+*.pyc
+*.egg-info
+assets
+dist
+build
+EXTARG_SNAPSHOT.html
+EXTARG_CHANGELOG.md
+EXTARG_VALIDATION.md
+tests
+smoke_data

@@ -1,6 +1,21 @@
+# 虚拟环境与构建产物
 /.venv/
 /extarg.egg-info/
+/build/
+/dist/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.idea/
+
+# 第三方资产与本地生成数据（通过 scripts/build_assets.py fetch 获取）
 /assets/
+/smoke_data/
+/smoke_db/
+/smoke_out/
+
+# 工作备忘录与静态快照
 /EXTARG_SNAPSHOT.html
 /EXTARG_CHANGELOG.md
 /EXTARG_VALIDATION.md
+/EXTARG_CONTEXT.md

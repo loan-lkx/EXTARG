@@ -613,3 +613,87 @@ def test_refseq16s_markers_transform_builds_tax_panels(tmp_path):
     tsv = (tmp_path / "assets/panels/taxonomy.tsv").read_text(encoding="utf-8")
     assert "NR_000001.1\tTest archaeon\n" in tsv
     assert "NR_000002.1\tTest bacterium\n" in tsv
+
+
+def test_fetch_downloads_top_level_and_panel_sources_with_sha(tmp_path, capsys):
+    payload = tmp_path / "payload.fasta"
+    write_text(payload, ">x\nACGT\n")
+    digest = hashlib.sha256(payload.read_bytes()).hexdigest()
+    config = {
+        "schema_version": 1,
+        "release": "test",
+        "panels": [
+            {
+                "id": "arg",
+                "kind": "fasta",
+                "target": "arg_panel_env.fasta",
+                "header_fields": ["family", "allele", "accession", "source"],
+                "allowed": {},
+                "inputs": [
+                    {
+                        "role": "primary",
+                        "path": "assets/raw/arg.fasta",
+                        "url": payload.as_uri(),
+                        "sha256": digest,
+                        "download_page": None,
+                    }
+                ],
+            }
+        ],
+        "sources": [
+            {
+                "panel_id": "tax",
+                "role": "archive",
+                "path": "assets/raw/tax.bin",
+                "url": payload.as_uri(),
+                "sha256": digest,
+            }
+        ],
+    }
+    config_path = tmp_path / "assets" / "sources.json"
+    write_text(config_path, json.dumps(config))
+
+    assert build_assets.main(["--config", str(config_path), "fetch"]) == 0
+    output = capsys.readouterr().out
+    assert "downloaded:" in output
+    assert (tmp_path / "assets/raw/arg.fasta").read_bytes() == payload.read_bytes()
+    assert (tmp_path / "assets/raw/tax.bin").read_bytes() == payload.read_bytes()
+
+    assert build_assets.main(["--config", str(config_path), "fetch"]) == 0
+    output = capsys.readouterr().out
+    assert "up-to-date:" in output
+
+
+def test_fetch_rejects_sha_mismatch_and_removes_partial(tmp_path, capsys):
+    payload = tmp_path / "payload.fasta"
+    write_text(payload, ">x\nACGT\n")
+    config = {
+        "schema_version": 1,
+        "release": "test",
+        "panels": [
+            {
+                "id": "arg",
+                "kind": "fasta",
+                "target": "arg_panel_env.fasta",
+                "header_fields": ["family", "allele", "accession", "source"],
+                "allowed": {},
+                "inputs": [
+                    {
+                        "role": "primary",
+                        "path": "assets/raw/arg.fasta",
+                        "url": payload.as_uri(),
+                        "sha256": "0" * 64,
+                        "download_page": None,
+                    }
+                ],
+            }
+        ],
+    }
+    config_path = tmp_path / "assets" / "sources.json"
+    write_text(config_path, json.dumps(config))
+
+    assert build_assets.main(["--config", str(config_path), "fetch"]) == 2
+    output = capsys.readouterr().out
+    assert "sha256 mismatch" in output
+    assert not (tmp_path / "assets/raw/arg.fasta").exists()
+    assert not (tmp_path / "assets/raw/arg.fasta.part").exists()

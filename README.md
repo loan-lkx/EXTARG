@@ -4,7 +4,7 @@ EXTARG（EXTreme-environment ARG locus attribution toolkit）是面向极端环�
 
 工具采用种子引导邻域组装的技术范式：以 ARG 库提取的种子为锚点抓取侧翼读段并组装局部邻域，再融合 ARG 身份校验、复制子丰度，以及可移动遗传元件（MGE）、辅助耐药基因（MRG）、分类注释、保守结构域四类独立证据，输出内源背景基因或获得性可移动基因的判定、宿主物种、染色体/质粒倾向与独立标定的归属置信。上游独立检索通道共五套库：ARG 库、MGE 库、MRG 库、分类标记序列库、保守结构域库；ARG 库同时承担探针提取与 ARG 比对校验，其余四类库只负责各自维度的证据检索，不参与探针生成。
 
-当前版本已完成 `common/`、`seeds/`、`assemble/`、`evidence/` 的画像、过滤与打分核心算法闭环，流程调度、证据 I/O 层、五类上游检索产出链路、`score/` 证据融合/ARG 归属/置信汇总与 `report/` 渲染层；`probe` / `mine` 已接通 seeds 主链路入口，`pipeline` 可从 build-db 一键跑到 report；`report/` 只格式化既有 score 产物，不重算置信或新增判定。当前已在 WSL2 上用 HMMER 3.4 + Pfam 39.0 完成全库 `hmmpress`、全库 `hmmscan` 与 `build-db → search` 正对照端到端验证，验证证据见 [`EXTARG_VALIDATION.md`](EXTARG_VALIDATION.md)。
+当前版本已完成 `common/`、`seeds/`、`assemble/`、`evidence/` 的画像、过滤与打分核心算法闭环，流程调度、证据 I/O 层、五类上游检索产出链路、`score/` 证据融合/ARG 归属/置信汇总与 `report/` 渲染层；`probe` / `mine` 已接通 seeds 主链路入口，`pipeline` 可从 build-db 一键跑到 report；`report/` 只格式化既有 score 产物，不重算置信或新增判定。当前已在 WSL2 上用 HMMER 3.4 + Pfam 39.0 完成全库 `hmmpress`、全库 `hmmscan` 与 `build-db → search` 正对照端到端验证，验证证据见 `EXTARG_VALIDATION.md`。
 
 > 工具定名 EXTARG（EXTreme-environment ARG locus attribution toolkit）；CLI 入口为 `extarg`。
 
@@ -24,8 +24,51 @@ python -m pip install -e .
 
 WSL 下 venv 建议放在 ext4（如 `~/venvs/extarg`），不要放在 `/mnt/d`；否则可能出现 pip bootstrap 残缺或 PEP 668 `externally-managed-environment`。
 
-依赖：numpy、scipy、networkx、pytest（Python >= 3.10）；Biopython 不是运行依赖，代码不使用 Biopython。
+依赖：运行时为 numpy、scipy、networkx（Python >= 3.10）；测试与构建依赖通过 `python -m pip install -e ".[dev]"` 安装；scikit-learn 为可选（`.[ml]`）。Biopython 不是运行依赖，代码不使用 Biopython。
 外部工具：`makeblastdb`、`blastn`、`blastx` 需可执行并位于 PATH，或通过对应参数指定；保守结构域默认走 **Pfam-A HMM** 通路，需 `hmmpress`（建库）与 `hmmscan`（检索）可执行，可分别通过 `--hmmpress` / `--hmmscan` 指定。`--domain-mode blastn` 保留为 marker 代表序列的回退通路。本次实跑版本：HMMER 3.4、BLAST+ 2.12.0+（WSL）/ 2.17.0+（Windows）、Pfam 39.0。
+
+查看版本：
+
+```bash
+extarg --version
+```
+
+### 容器（可复现运行环境）
+
+```bash
+docker build -t extarg .
+# 资产不随镜像分发，运行时挂载本地 assets/ 与数据目录
+docker run --rm -v "$PWD:/work" extarg --help
+```
+
+镜像基于 `python:3.11-slim`，并安装固定版本的 `ncbi-blast+` 与 `hmmer`；也可用 conda：
+
+```bash
+conda env create -f environment.yml
+```
+
+### 原始数据与面板获取
+
+`assets/` 不随源码分发（见 `THIRD_PARTY_LICENSES.md`）。从克隆到可运行：
+
+```bash
+# 1) 下载可自动获取的来源并校验 SHA256；缺 URL 的来源会打印官方下载页
+python scripts/build_assets.py fetch --config assets/sources.json
+
+# 2) 手动补齐打印出的 BacMet2 / CARD / MGE 等来源后，归一化并生成面板与清单
+python scripts/build_assets.py normalize --config assets/sources.json
+python scripts/build_assets.py validate --config assets/sources.json
+```
+
+`fetch` 默认跳过哈希一致的已存在文件，`--force` 强制重下，`--normalize` 在下载校验通过后立即归一化。注意 BacMet2 与 ISfinder 的再分发条款未确认/禁止，请勿再分发由它们派生的面板。
+
+### 合成数据冒烟（无需真实数据库）
+
+```bash
+python scripts/make_smoke_data.py --out smoke_data
+```
+
+该脚本生成确定性的合成 FASTA/FASTQ 与各面板，并打印仅用 BLAST 的 `build-db`/`probe` 建议命令，用于验证参数接线与文件格式；数据不具生物学意义。
 
 ## 用法
 
@@ -58,7 +101,7 @@ python scripts/build_pfam_subset.py \
   --hmmpress hmmpress
 ```
 
-实测选中 725 条（MGE 309、ARG 122、MRG 转运 256、调控 38），生成并 press 约 30s，产物约 123MB；选取规则与验证结果见 [`EXTARG_VALIDATION.md`](EXTARG_VALIDATION.md) §7。
+实测选中 725 条（MGE 309、ARG 122、MRG 转运 256、调控 38），生成并 press 约 30s，产物约 123MB；选取规则与验证结果见 `EXTARG_VALIDATION.md` §7。
 
 ### 2. 一键运行
 
@@ -78,7 +121,6 @@ extarg run S1 \
   --threads 8 --seed 0 --resume \
   --k-long 31,55 --k-short 21 \
   --max-radius 5000 --min-support 2 \
-  --model config/weights.json \
   --ablate mge,mrg,domain \
   --run-build-db \
   --run-probe --overwrite-probe \
@@ -184,11 +226,15 @@ extarg/
   score/                 特征、评分、归属、置信
   report/                JSON 结构、SVG、HTML
 assets/                   来源配置、原始数据、归一化面板与校验清单
-scripts/                  资产归一化、Pfam 开发子集构建
+scripts/                  资产获取/归一化、Pfam 开发子集构建、合成冒烟数据生成
 tests/                    内嵌单元、链路与端到端测试
+Dockerfile                固定 BLAST+/HMMER 的可复现镜像
+environment.yml           conda 环境（固定外部工具版本）
+LICENSE                   项目 MIT 许可
+THIRD_PARTY_LICENSES.md   第三方数据许可与再分发边界
 EXTARG_CONTEXT.md         当前状态、模块清单与恢复口径
 EXTARG_VALIDATION.md      环境、命令、原始结果与复现边界
-EXTARG_CHANGELOG.md       逐轮变更时间线（gitignore）
+EXTARG_CHANGELOG.md       逐轮变更时间线
 EXTARG_SNAPSHOT.html      静态状态快照（gitignore）
 ```
 
@@ -198,8 +244,12 @@ EXTARG_SNAPSHOT.html      静态状态快照（gitignore）
 python -m pytest -q
 ```
 
-当前基线（2026-12-03）：Windows 与 WSL Ubuntu-24.04 均为 **381 passed**；47 个模块、27 处 `raise NotImplementedError` 护栏。
+当前基线（2026-12-04）：`python -m pytest -q` → **385 passed**；47 个 extarg 模块、27 处 `raise NotImplementedError` 护栏。发布相关新增了 `LICENSE`、`THIRD_PARTY_LICENSES.md`、`Dockerfile`、`environment.yml`、`.github/workflows/ci.yml`、`scripts/make_smoke_data.py` 与资产 `fetch` 的哈希校验/跳过能力。
 
 ## 验证记录
 
-环境、HMMER 冒烟、全 Pfam 建库/扫描、管线端到端、725 条开发子集及 6-hit 交叉命中解释，见 [`EXTARG_VALIDATION.md`](EXTARG_VALIDATION.md)。
+环境、HMMER 冒烟、全 Pfam 建库/扫描、管线端到端、725 条开发子集及 6-hit 交叉命中解释，见 `EXTARG_VALIDATION.md`。
+
+## 许可
+
+源代码以 MIT 许可发布，见 [`LICENSE`](LICENSE)。第三方序列/注释数据库的管理、再分发限制与引用见 [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)；`assets/` 不随源码分发，需按上文自行获取或由 `scripts/build_assets.py fetch` 下载。

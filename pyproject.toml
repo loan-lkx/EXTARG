@@ -1,21 +1,42 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "extarg"
 version = "0.1.0"
 description = "EXTreme-environment ARG locus attribution toolkit"
+readme = "README.md"
 requires-python = ">=3.10"
-dependencies = [
-    "numpy",
-    "scipy",
-    "networkx",
-    "pytest",
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "loan", email = "2193627728@qq.com" }]
+keywords = ["bioinformatics", "metagenomics", "antibiotic-resistance", "ARG", "locus", "assembly"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
+dependencies = [
+    "numpy>=1.23",
+    "scipy>=1.9",
+    "networkx>=2.8",
+]
+
+[project.optional-dependencies]
+ml = ["scikit-learn>=1.1"]
+dev = ["pytest>=7", "build>=1.0"]
 
 [project.scripts]
 extarg = "extarg.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["extarg*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

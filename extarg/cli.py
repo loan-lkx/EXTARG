@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from extarg import pipeline
+from extarg import __version__, pipeline
 
 
 def _positive_int(value: str) -> int:
@@ -115,6 +115,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="extarg",
         description="EXTreme-environment ARG locus attribution toolkit",
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"%(prog)s {__version__}",
+        help="显示版本号并退出",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 

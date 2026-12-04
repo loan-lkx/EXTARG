@@ -1,0 +1,15 @@
+name: extarg
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.11
+  - numpy>=1.23
+  - scipy>=1.9
+  - networkx>=2.8
+  # 固定外部工具版本，保证可复现
+  - blast=2.12
+  - hmmer=3.4
+  - pip
+  - pip:
+      - -e .

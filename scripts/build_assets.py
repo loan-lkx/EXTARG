@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import io
 import json
+import os
 import re
 import sys
 from collections import defaultdict
@@ -915,30 +916,73 @@ def write_manifest(config: dict, root: Path, out_dir: Path, manifest_path: Path,
     write_text(checksum_path, "".join(checksum_lines))
 
 
+def iter_fetch_sources(config: dict):
+    """按配置顺序遍历需获取的原始来源，路径去重，包含顶层 sources 与各面板 inputs。"""
+    seen: set[str] = set()
+    for source in config.get("sources", []):
+        path = source.get("path")
+        if path and path not in seen:
+            seen.add(path)
+            yield source
+    for panel in config.get("panels", []):
+        for source in panel.get("inputs", []):
+            path = source.get("path")
+            if path and path not in seen:
+                seen.add(path)
+                yield source
+
+
 def cmd_fetch(config_path: Path, args: argparse.Namespace) -> int:
     config = load_config(config_path)
     root = root_for(config_path)
     downloaded: list[str] = []
+    skipped: list[str] = []
     manual: list[str] = []
-    for panel in config["panels"]:
-        for source in panel.get("inputs", []):
-            path = resolve_path(root, source["path"])
-            url = source.get("url")
-            if not url:
-                page = source.get("download_page") or "official release page"
-                manual.append(f"{panel['id']}:{source.get('role', 'primary')} -> {path} ({page})")
+    failed: list[str] = []
+    for source in iter_fetch_sources(config):
+        path = resolve_path(root, source["path"])
+        url = source.get("url")
+        expected = (source.get("sha256") or "").strip().lower() or None
+        if not url:
+            page = source.get("download_page") or "official release page"
+            label = source.get("panel_id") or source.get("role") or "source"
+            manual.append(f"{label}:{source.get('role', 'primary')} -> {path} ({page})")
+            continue
+        if path.is_file() and not args.force:
+            actual = sha256_file(path)
+            if expected is None or actual == expected:
+                skipped.append(str(path))
                 continue
-            path.parent.mkdir(parents=True, exist_ok=True)
-            urlretrieve(url, str(path))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temp = path.with_name(path.name + ".part")
+        try:
+            urlretrieve(url, str(temp))
+            actual = sha256_file(temp)
+            if expected is not None and actual != expected:
+                temp.unlink(missing_ok=True)
+                failed.append(f"{path}: sha256 mismatch (expected {expected}, got {actual})")
+                continue
+            os.replace(temp, path)
             downloaded.append(str(path))
+        except OSError as error:
+            if temp.exists():
+                temp.unlink(missing_ok=True)
+            failed.append(f"{path}: {error}")
     for path in downloaded:
         print(f"downloaded: {path}")
+    for path in skipped:
+        print(f"up-to-date: {path}")
+    if failed:
+        print("download failed:")
+        for line in failed:
+            print(f"  {line}")
     if manual:
         print("manual download required:")
         for line in manual:
             print(f"  {line}")
-        return 2
-    return 0
+    if args.normalize and not manual and not failed:
+        return cmd_normalize(config_path, args)
+    return 2 if (manual or failed) else 0
 
 
 def cmd_normalize(config_path: Path, args: argparse.Namespace) -> int:
@@ -970,7 +1014,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="build_assets.py")
     parser.add_argument("--config", default="assets/sources.json")
     subparsers = parser.add_subparsers(dest="command", required=True)
-    subparsers.add_parser("fetch")
+    fetch_parser = subparsers.add_parser("fetch")
+    fetch_parser.add_argument("--force", action="store_true", help="忽略已存在文件并强制重新下载")
+    fetch_parser.add_argument("--normalize", action="store_true", help="下载与校验完成后立即执行 normalize")
+    fetch_parser.add_argument("--out", default="assets/panels", help="normalize 输出目录（配合 --normalize）")
     normalize_parser = subparsers.add_parser("normalize")
     normalize_parser.add_argument("--out", default="assets/panels")
     validate_parser = subparsers.add_parser("validate")

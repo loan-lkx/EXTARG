@@ -1,5 +1,6 @@
-biopython
-numpy
-scipy
-networkx
-pytest
+# EXTARG 运行时依赖（核心）。
+# 开发/测试额外依赖见 pyproject.toml 的 [project.optional-dependencies].dev：
+#   python -m pip install -e ".[dev]"
+numpy>=1.23
+scipy>=1.9
+networkx>=2.8
