@@ -60,7 +60,7 @@ python scripts/build_assets.py normalize --config assets/sources.json
 python scripts/build_assets.py validate --config assets/sources.json
 ```
 
-`fetch` 默认跳过哈希一致的已存在文件，`--force` 强制重下，`--normalize` 在下载校验通过后立即归一化；只要仍有需手动下载的来源，`fetch` 退出码为 2。逐步操作、目标路径、许可证与已知 SHA256 见 [`docs/ASSET_ACQUISITION.md`](docs/ASSET_ACQUISITION.md)。注意 BacMet2 与 ISfinder 的再分发条款未确认/禁止，请勿再分发由它们派生的面板。
+`fetch` 默认跳过哈希一致的已存在文件，`--force` 强制重下，`--normalize` 在下载校验通过后立即归一化；只要仍有需手动下载的来源，`fetch` 退出码为 2。逐步操作、目标路径、许可证与已知 SHA256 见 [`docs/ASSET_ACQUISITION.md`](docs/user/ASSET_ACQUISITION.md)。注意 BacMet2 与 ISfinder 的再分发条款未确认/禁止，请勿再分发由它们派生的面板。
 
 ### 合成数据冒烟（无需真实数据库）
 
@@ -252,7 +252,7 @@ python -m pytest -q
 
 ## 引用
 
-软件引用元数据见 [`CITATION.cff`](CITATION.cff)；版本变更见 [`CHANGELOG.md`](CHANGELOG.md)，0.1.0 发布边界见 [`docs/RELEASE_NOTES_0.1.0.md`](docs/RELEASE_NOTES_0.1.0.md)。
+软件引用元数据见 [`CITATION.cff`](CITATION.cff)；版本变更见 [`CHANGELOG.md`](docs/user/CHANGELOG.md)，0.1.0 发布边界见 [`docs/RELEASE_NOTES_0.1.0.md`](docs/user/RELEASE_NOTES_0.1.0.md)。
 
 ## 许可
 

@@ -139,8 +139,9 @@ jobs:
           docker run --rm --entrypoint hmmscan extarg:ci -h >/dev/null
       - name: In-container smoke (BLAST + HMMER)
         run: |
-          docker run --rm --entrypoint bash extarg:ci -lc '
+          docker run --rm --entrypoint bash extarg:ci -c '
             set -euo pipefail
+            export PATH=/opt/conda/envs/extarg/bin:$PATH
             python /opt/extarg/scripts/make_smoke_data.py --out /tmp/smoke_data >/dev/null
             printf ">s1\nACDEFGHIKLMNPQRSTVWY\n>s2\nACDEFGHIKLMNPQRSTVWY\n>s3\nACDEFGHIKLMNPQRSTVWY\n" > /tmp/seed.fa
             hmmbuild -n Smoke /tmp/smoke.hmm /tmp/seed.fa >/dev/null

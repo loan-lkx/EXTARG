@@ -80,4 +80,4 @@ Synthetic smoke data can be regenerated with `scripts/make_smoke_data.py`.
 
 ## Citation
 
-See [`CITATION.cff`](../CITATION.cff).
+See [`CITATION.cff`](../../CITATION.cff).

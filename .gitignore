@@ -13,7 +13,7 @@ htmlcov/
 .idea/
 
 # 第三方资产与本地生成数据（通过 scripts/build_assets.py fetch 获取）
-# 仅跟踪获取配置，原始数据与派生面板不入库
+# 仅跟踪获取配置
 /assets/*
 !/assets/sources.json
 /smoke_data/
@@ -21,7 +21,7 @@ htmlcov/
 /smoke_out/
 
 # 工作备忘录与静态快照
-/EXTARG_SNAPSHOT.html
-/EXTARG_CHANGELOG.md
-/EXTARG_VALIDATION.md
-/EXTARG_CONTEXT.md
+/docs/dev/EXTARG_CHANGELOG.md
+/docs/dev/EXTARG_CONTEXT.md
+/docs/dev/EXTARG_SNAPSHOT.html
+/docs/dev/EXTARG_VALIDATION.md

@@ -107,4 +107,4 @@ domain_marker_panel.fasta       2   # 冒烟/开发用，非全量 Pfam
 - Pfam：CC0 1.0。
 - NCBI：公共领域（遵循 NCBI 免责声明）。
 
-完整边界见 [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md)。
+完整边界见 [`THIRD_PARTY_LICENSES.md`](../../THIRD_PARTY_LICENSES.md)。

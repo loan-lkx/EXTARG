@@ -11,8 +11,8 @@ assets/*
 !assets/sources.json
 dist
 build
-EXTARG_SNAPSHOT.html
-EXTARG_CHANGELOG.md
-EXTARG_VALIDATION.md
+docs/dev/EXTARG_SNAPSHOT.html
+docs/dev/EXTARG_CHANGELOG.md
+docs/dev/EXTARG_VALIDATION.md
 tests
 smoke_data
