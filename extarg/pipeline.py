@@ -462,10 +462,48 @@ def _probe_rows(payload: dict[str, Any], params: dict[str, Any]) -> list[dict[st
     return rows
 
 
+_MINE_INDEX: Any = None
+_MINE_MIN_SUPPORT = 2
+
+
+def _init_mine_worker(index: Any, min_support: int) -> None:
+    import os
+
+    global _MINE_INDEX, _MINE_MIN_SUPPORT
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    _MINE_INDEX = index
+    _MINE_MIN_SUPPORT = min_support
+
+
+def _mine_read_chunk(chunk: list[tuple[str, str]]) -> list[dict[str, Any]]:
+    from extarg.seeds import index as seed_index
+
+    rows: list[dict[str, Any]] = []
+    for read_id, seq in chunk:
+        grouped = seed_index.count_seed_hits_by_ref(_MINE_INDEX, seq)
+        for probe_id, support in sorted(grouped.items()):
+            if support < _MINE_MIN_SUPPORT:
+                continue
+            rows.append(
+                {
+                    "read_id": read_id,
+                    "probe_id": probe_id,
+                    "seed_hit_count": support,
+                    "cluster_count": 1,
+                    "support": support,
+                    "query_id": f"{read_id}::{probe_id}",
+                }
+            )
+    return rows
+
+
 def _call_recruit_query(
     probe_path: Path, reads: list[Any], params: dict[str, Any]
 ) -> list[dict[str, Any]]:
-    """封装 seeds.index 的闭环检索入口；不调用未闭环的 recruit 骨架桩。"""
+    """封装 seeds.index 的闭环检索入口，不碰其未闭环的 recruit 分支桩。"""
+    import multiprocessing as mp
+    import os
+
     from extarg.common.fastx import FastxRecord
     from extarg.seeds import index as seed_index
 
@@ -490,24 +528,60 @@ def _call_recruit_query(
         w=int(params.get("minimizer_w", 10)),
     )
     min_support = int(params.get("min_support", 2))
+    threads = max(1, int(params.get("threads", 1) or 1))
     rows: list[dict[str, Any]] = []
-    for read in reads:
-        hits = seed_index.query_seeds(index, read.seq)
-        grouped = seed_index.cluster_seed_hits(hits)
-        for probe_id, group in sorted(grouped.items()):
-            support = len(group)
-            if support < min_support:
-                continue
-            rows.append(
-                {
-                    "read_id": read.id,
-                    "probe_id": probe_id,
-                    "seed_hit_count": support,
-                    "cluster_count": 1 if group else 0,
-                    "support": support,
-                    "query_id": f"{read.id}::{probe_id}",
-                }
-            )
+
+    if threads <= 1 or len(reads) < 2000:
+        for read in reads:
+            grouped = seed_index.count_seed_hits_by_ref(index, read.seq)
+            for probe_id, support in sorted(grouped.items()):
+                if support < min_support:
+                    continue
+                rows.append(
+                    {
+                        "read_id": read.id,
+                        "probe_id": probe_id,
+                        "seed_hit_count": support,
+                        "cluster_count": 1,
+                        "support": support,
+                        "query_id": f"{read.id}::{probe_id}",
+                    }
+                )
+        return rows
+
+    ctx_name = "fork" if "fork" in mp.get_all_start_methods() else None
+    if ctx_name is None:
+        # Non-fork platforms: keep sequential to avoid pickling the full index.
+        for read in reads:
+            grouped = seed_index.count_seed_hits_by_ref(index, read.seq)
+            for probe_id, support in sorted(grouped.items()):
+                if support < min_support:
+                    continue
+                rows.append(
+                    {
+                        "read_id": read.id,
+                        "probe_id": probe_id,
+                        "seed_hit_count": support,
+                        "cluster_count": 1,
+                        "support": support,
+                        "query_id": f"{read.id}::{probe_id}",
+                    }
+                )
+        return rows
+
+    chunk_size = max(256, (len(reads) + threads * 8 - 1) // (threads * 8))
+    chunks = [
+        [(r.id, r.seq) for r in reads[i : i + chunk_size]]
+        for i in range(0, len(reads), chunk_size)
+    ]
+    ctx = mp.get_context(ctx_name)
+    # Avoid oversubscribing BLAS/OpenMP in worker processes.
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    with ctx.Pool(
+        processes=threads, initializer=_init_mine_worker, initargs=(index, min_support)
+    ) as pool:
+        for part in pool.imap(_mine_read_chunk, chunks, chunksize=1):
+            rows.extend(part)
     return rows
 
 
