@@ -170,6 +170,18 @@ def query_seeds(
             )
 
 
+def count_seed_hits_by_ref(index: MinimizerIndex, query_seq: str) -> Dict[str, int]:
+    """Count minimizer seed hits per reference without materializing SeedHit objects."""
+    counts: Dict[str, int] = {}
+    for code, _q_off in extract_minimizers(query_seq, index.k, index.w):
+        hits = index.index.get(code)
+        if not hits:
+            continue
+        for ref_id, _ref_off in hits:
+            counts[ref_id] = counts.get(ref_id, 0) + 1
+    return counts
+
+
 def cluster_seed_hits(
     hits: Iterable[SeedHit],
     max_gap: int = 50,
