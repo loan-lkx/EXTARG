@@ -22,6 +22,18 @@ def _write_probe(path, seq="AAAB", k=4, source="r1", position=2):
     return probe_id
 
 
+def _write_probes(path, entries):
+    lines = [_PROBE_HEADER.rstrip("\n")]
+    for source, position, seq in entries:
+        probe_id = f"{source}:{position}:+"
+        lines.append(
+            f"{probe_id}\t{seq}\t{len(seq)}\t{source}\t{position}\t+\t0\t0\t"
+            f"{source}\t1\ttrue\t1\tdirect"
+        )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def _params(tmp_path, **overrides):
     run_dir = tmp_path / "S1"
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -87,6 +99,49 @@ def test_assemble_entry_is_idempotent_and_reusable(tmp_path):
     params["overwrite_assemble"] = True
     assert pipeline.dispatch_step("assemble", params, force=True) == "executed"
     assert (run_dir / "contigs.fasta").read_text(encoding="utf-8") == original
+
+
+def test_assemble_threads_match_serial_output(tmp_path):
+    reads = tmp_path / "reads.fa"
+    reads.write_text(">r1\nTAAACGTTGCAAGGCTA\n", encoding="utf-8")
+    entries = [("r1", 1, "AAAC"), ("r1", 5, "GTTG"), ("r1", 9, "CAAG")]
+
+    serial_dir = tmp_path / "serial" / "S1"
+    serial_probe = serial_dir / "probe.tsv"
+    _write_probes(serial_probe, entries)
+    serial_params = _params(
+        tmp_path / "serial",
+        input_fasta=reads,
+        queries=reads,
+        probe=serial_probe,
+        kmer_size=4,
+        min_coverage=1,
+        neighborhood_size=10,
+        threads=1,
+    )
+
+    parallel_dir = tmp_path / "parallel" / "S1"
+    parallel_probe = parallel_dir / "probe.tsv"
+    _write_probes(parallel_probe, entries)
+    parallel_params = _params(
+        tmp_path / "parallel",
+        input_fasta=reads,
+        queries=reads,
+        probe=parallel_probe,
+        kmer_size=4,
+        min_coverage=1,
+        neighborhood_size=10,
+        threads=2,
+    )
+
+    assert pipeline.dispatch_step("assemble", serial_params) == "executed"
+    assert pipeline.dispatch_step("assemble", parallel_params) == "executed"
+    assert (serial_dir / "contigs.fasta").read_text(
+        encoding="utf-8"
+    ) == (parallel_dir / "contigs.fasta").read_text(encoding="utf-8")
+    assert (serial_dir / "assembly_report.json").read_text(
+        encoding="utf-8"
+    ) == (parallel_dir / "assembly_report.json").read_text(encoding="utf-8")
 
 
 def test_run_workflow_combines_assembled_contigs_for_search(

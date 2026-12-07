@@ -1,3 +1,5 @@
+import random
+
 from extarg.seeds.filter import (
     apply_filters,
     deduplicate_probes,
@@ -87,3 +89,18 @@ def test_apply_filters_pipeline():
 
 def test_apply_filters_empty_input():
     assert apply_filters([]) == []
+
+
+def test_apply_filters_workers_match_serial():
+    rng = random.Random(7)
+    probes = [
+        P(
+            "".join(rng.choice("ACGT") for _ in range(31)),
+            ref="r",
+            pos=index,
+        )
+        for index in range(600)
+    ]
+    serial = apply_filters(probes, workers=1)
+    parallel = apply_filters(probes, workers=4)
+    assert serial == parallel

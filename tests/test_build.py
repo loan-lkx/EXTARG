@@ -59,6 +59,47 @@ def test_build_probes_from_fasta_no_export():
         Path(path).unlink(missing_ok=True)
 
 
+def test_build_workers_match_serial_output():
+    overlap = SEQ[:20]
+    fasta = f">r1\n{SEQ}\n>r2\n{SEQ2}\n>r3\n{overlap}{SEQ}\n"
+    path = write_fasta(fasta)
+    try:
+        serial = build_probes_from_fasta(
+            path, k=5, w=3, min_gc=0.0, max_gc=1.0, require_unique=False, workers=1
+        )
+        parallel = build_probes_from_fasta(
+            path, k=5, w=3, min_gc=0.0, max_gc=1.0, require_unique=False, workers=4
+        )
+
+        def probe_key(probe):
+            return (
+                probe.probe_id,
+                probe.seq,
+                probe.k,
+                probe.source_ref,
+                probe.position,
+                probe.strand,
+            )
+
+        def coverage_key(coverage):
+            return (
+                coverage.probe.probe_id,
+                coverage.ref_id,
+                coverage.hit_count,
+                coverage.unique,
+                tuple(sorted(coverage.covered_positions)),
+            )
+
+        assert [probe_key(p) for p in serial["probes"]] == [
+            probe_key(p) for p in parallel["probes"]
+        ]
+        assert [coverage_key(c) for c in serial["coverages"]] == [
+            coverage_key(c) for c in parallel["coverages"]
+        ]
+    finally:
+        Path(path).unlink(missing_ok=True)
+
+
 def test_build_and_export_convenience():
     path = write_fasta(f">r1\n{SEQ}\n")
     with tempfile.TemporaryDirectory() as td:

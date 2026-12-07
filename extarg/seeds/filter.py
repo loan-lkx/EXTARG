@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import List, Set, Tuple
+from typing import Any, List, Set, Tuple
 
 from extarg.seeds.probe import Probe
 
@@ -164,6 +164,89 @@ def deduplicate_probes(probes: List[Probe]) -> List[Probe]:
     return res
 
 
+_FILTER_PROBES: List[Probe] = []
+_LOWCOMP_MAX_HOMOPOLYMER = 6
+_LOWCOMP_MIN_GC = 0.3
+_LOWCOMP_MAX_GC = 0.7
+_SELF_MAX_MATCH = 4
+
+
+def _init_filter_worker(
+    probes: List[Probe],
+    max_homopolymer: int,
+    min_gc: float,
+    max_gc: float,
+    max_self_match: int,
+) -> None:
+    """向 fork 子进程或串行兜底注入只读探针表与过滤阈值。"""
+    import os
+
+    global _FILTER_PROBES, _LOWCOMP_MAX_HOMOPOLYMER, _LOWCOMP_MIN_GC
+    global _LOWCOMP_MAX_GC, _SELF_MAX_MATCH
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    _FILTER_PROBES = probes
+    _LOWCOMP_MAX_HOMOPOLYMER = int(max_homopolymer)
+    _LOWCOMP_MIN_GC = float(min_gc)
+    _LOWCOMP_MAX_GC = float(max_gc)
+    _SELF_MAX_MATCH = int(max_self_match)
+
+
+def _low_complexity_index_chunk(indices: List[int]) -> List[int]:
+    """返回一个分块中通过低复杂度/GC 过滤的索引，保持原顺序。"""
+    return [
+        index
+        for index in indices
+        if _keeps_low_complexity(_FILTER_PROBES[index])
+    ]
+
+
+def _keeps_low_complexity(probe: Probe) -> bool:
+    if _longest_homopolymer(probe.seq) > _LOWCOMP_MAX_HOMOPOLYMER:
+        return False
+    gc = probe.gc_content
+    return _LOWCOMP_MIN_GC <= gc <= _LOWCOMP_MAX_GC
+
+
+def _self_complementary_index_chunk(indices: List[int]) -> List[int]:
+    """返回一个分块中通过自互补过滤的索引，保持原顺序。"""
+    kept: List[int] = []
+    for index in indices:
+        seq = _FILTER_PROBES[index].seq
+        rc = _reverse_complement(seq)
+        if _longest_contiguous_match(seq, rc) > _SELF_MAX_MATCH:
+            continue
+        kept.append(index)
+    return kept
+
+
+def _parallel_keep(
+    probes: List[Probe],
+    chunk_func: Any,
+    workers: int,
+    *,
+    max_homopolymer: int,
+    min_gc: float,
+    max_gc: float,
+    max_self_match: int,
+) -> List[Probe]:
+    """按索引分块并行过滤，并按原始顺序回填保留探针。"""
+    from extarg.common.parallel import chunked, ordered_map
+
+    chunk_size = max(64, (len(probes) + workers * 8 - 1) // (workers * 8))
+    chunks = chunked(list(range(len(probes))), chunk_size)
+    parts = ordered_map(
+        chunk_func,
+        chunks,
+        workers,
+        initializer=_init_filter_worker,
+        initargs=(probes, max_homopolymer, min_gc, max_gc, max_self_match),
+    )
+    kept: List[int] = []
+    for part in parts:
+        kept.extend(part)
+    return [probes[index] for index in kept]
+
+
 def apply_filters(
     probes: List[Probe],
     max_homopolymer: int = 6,
@@ -171,6 +254,7 @@ def apply_filters(
     max_gc: float = 0.7,
     remove_self_complementary: bool = True,
     max_self_match: int = 4,
+    workers: int = 1,
 ) -> List[Probe]:
     """Apply the probe filtering pipeline.
 
@@ -181,15 +265,40 @@ def apply_filters(
         max_gc: Maximum allowed GC content (inclusive).
         remove_self_complementary: Whether to apply self-complementarity filtering.
         max_self_match: Maximum allowed contiguous self-complementary match length.
+        workers: Worker processes for the order-independent filters. Values above
+            1 use fork on Linux and fall back to serial elsewhere.
 
     Returns:
         Filtered probes in stable order.
     """
+    workers = max(1, int(workers or 1))
     probes = deduplicate_probes(probes)
-    probes = filter_low_complexity(
-        probes, max_homopolymer=max_homopolymer, min_gc=min_gc, max_gc=max_gc
-    )
+    if workers > 1 and len(probes) > 1:
+        probes = _parallel_keep(
+            probes,
+            _low_complexity_index_chunk,
+            workers,
+            max_homopolymer=max_homopolymer,
+            min_gc=min_gc,
+            max_gc=max_gc,
+            max_self_match=max_self_match,
+        )
+    else:
+        probes = filter_low_complexity(
+            probes, max_homopolymer=max_homopolymer, min_gc=min_gc, max_gc=max_gc
+        )
     probes = filter_redundant(probes)
     if remove_self_complementary:
-        probes = filter_self_complementary(probes, max_self_match=max_self_match)
+        if workers > 1 and len(probes) > 1:
+            probes = _parallel_keep(
+                probes,
+                _self_complementary_index_chunk,
+                workers,
+                max_homopolymer=max_homopolymer,
+                min_gc=min_gc,
+                max_gc=max_gc,
+                max_self_match=max_self_match,
+            )
+        else:
+            probes = filter_self_complementary(probes, max_self_match=max_self_match)
     return probes

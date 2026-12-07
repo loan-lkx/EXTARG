@@ -430,6 +430,7 @@ def _call_probe_design(ref_path: Path, params: dict[str, Any]) -> dict[str, Any]
         min_gc=float(params.get("min_gc", 0.3)),
         max_gc=float(params.get("max_gc", 0.7)),
         require_unique=bool(params.get("require_unique_probe", True)),
+        workers=max(1, int(params.get("threads", 1) or 1)),
     )
 
 
@@ -718,18 +719,79 @@ def _format_journal_detail(detail: Any) -> str:
     return "; ".join(f"{key}={value}" for key, value in sorted(detail.items()))
 
 
+_ASSEMBLE_GRAPH: Any = None
+_ASSEMBLE_READS: Any = None
+_ASSEMBLE_RADIUS = 5000
+_ASSEMBLE_CONSTRAINT: Any = None
+
+
+def _init_assemble_worker(
+    graph: Any, reads: Any, radius: int, constraint: Any
+) -> None:
+    """在 fork 子进程或串行路径中注入只读组装上下文。"""
+    import os
+
+    global _ASSEMBLE_GRAPH, _ASSEMBLE_READS, _ASSEMBLE_RADIUS, _ASSEMBLE_CONSTRAINT
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    _ASSEMBLE_GRAPH = graph
+    _ASSEMBLE_READS = reads
+    _ASSEMBLE_RADIUS = int(radius)
+    _ASSEMBLE_CONSTRAINT = constraint
+
+
+def _assemble_single_probe(probe: Any) -> Any:
+    """对单个 probe 执行路径筛选与双向延伸，失败返回 None。"""
+    from extarg.assemble.contigs import extract_neighborhood
+    from extarg.assemble.pathex import select_paths
+    from extarg.assemble.walk import SeedNotFoundError, extend_from_seed
+    from extarg.common.fastx import SequenceRecord
+
+    graph = _ASSEMBLE_GRAPH
+    if graph.k <= 1 or len(probe.seq) < graph.k:
+        return None
+    prefix = probe.seq[: graph.k - 1]
+    suffix = probe.seq[-(graph.k - 1) :]
+    if not select_paths(
+        graph, prefix, suffix, expected_length=len(probe.seq), max_paths=1
+    ):
+        return None
+    seed = SequenceRecord(identifier=probe.probe_id, sequence=probe.seq)
+    try:
+        extension = extend_from_seed(
+            seed,
+            _ASSEMBLE_READS,
+            _ASSEMBLE_RADIUS,
+            _ASSEMBLE_CONSTRAINT,
+            graph=graph,
+        )
+    except SeedNotFoundError:
+        return None
+    position = extension.contig.sequence.find(probe.seq)
+    if position < 0:
+        return None
+    local = extract_neighborhood(
+        extension.contig, position, _ASSEMBLE_RADIUS, len(probe.seq)
+    )
+    local.coverage = extension.coverage
+    local.incomplete = extension.incomplete
+    return local
+
+
+def _assemble_probe_chunk(chunk: list[Any]) -> list[Any]:
+    """按原顺序处理一个 probe 分块，返回局部 contig 或 None。"""
+    return [_assemble_single_probe(probe) for probe in chunk]
+
+
 def _run_assemble(params: dict[str, Any]) -> dict[str, Any]:
     """assemble 步：对召回 seed 做局部双向延伸并写出 contig 与质检报告。"""
-    from extarg.assemble.contigs import extract_neighborhood, write_contigs
+    from extarg.assemble.contigs import write_contigs
     from extarg.assemble.graph import (
         DEFAULT_KMER_SIZE,
         build_de_bruijn,
         resolve_bubbles,
         trim_tips,
     )
-    from extarg.assemble.pathex import PathConstraint, select_paths
-    from extarg.assemble.walk import SeedNotFoundError, extend_from_seed
-    from extarg.common.fastx import SequenceRecord
+    from extarg.assemble.pathex import PathConstraint
 
     started = time.perf_counter()
     run_dir = _run_dir(params)
@@ -786,35 +848,32 @@ def _run_assemble(params: dict[str, Any]) -> dict[str, Any]:
 
     contigs = []
     failed = 0
-    for probe in selected:
-        seed = SequenceRecord(identifier=probe.probe_id, sequence=probe.seq)
-        if graph.k <= 1 or len(probe.seq) < graph.k:
-            failed += 1
-            continue
-        prefix = probe.seq[: graph.k - 1]
-        suffix = probe.seq[-(graph.k - 1) :]
-        if not select_paths(
-            graph, prefix, suffix, expected_length=len(probe.seq), max_paths=1
-        ):
-            failed += 1
-            continue
-        try:
-            extension = extend_from_seed(
-                seed, reads_path, neighborhood_size, constraint, graph=graph
-            )
-        except SeedNotFoundError:
-            failed += 1
-            continue
-        position = extension.contig.sequence.find(probe.seq)
-        if position < 0:
-            failed += 1
-            continue
-        local = extract_neighborhood(
-            extension.contig, position, neighborhood_size, len(probe.seq)
+    threads = max(1, int(params.get("threads", 1) or 1))
+    if threads > 1 and len(selected) > threads:
+        from extarg.common.parallel import chunked, ordered_map
+
+        chunk_size = max(1, (len(selected) + threads * 8 - 1) // (threads * 8))
+        results = ordered_map(
+            _assemble_probe_chunk,
+            chunked(selected, chunk_size),
+            threads,
+            initializer=_init_assemble_worker,
+            initargs=(graph, reads_path, neighborhood_size, constraint),
         )
-        local.coverage = extension.coverage
-        local.incomplete = extension.incomplete
-        contigs.append(local)
+        for part in results:
+            for local in part:
+                if local is None:
+                    failed += 1
+                else:
+                    contigs.append(local)
+    else:
+        _init_assemble_worker(graph, reads_path, neighborhood_size, constraint)
+        for probe in selected:
+            local = _assemble_single_probe(probe)
+            if local is None:
+                failed += 1
+            else:
+                contigs.append(local)
 
     write_contigs(
         output,

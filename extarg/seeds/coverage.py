@@ -150,3 +150,102 @@ def filter_by_coverage(
             continue
         result.append(cov.probe)
     return result
+
+
+_COVERAGE_PROBES: List[Probe] = []
+_COVERAGE_INDEX: Optional[MinimizerIndex] = None
+_COVERAGE_MAX_HITS = 1
+_COVERAGE_REQUIRE_UNIQUE = True
+_COVERAGE_MIN_SPAN: Optional[int] = None
+_COVERAGE_MAX_SPAN: Optional[int] = None
+
+
+def _init_coverage_worker(
+    probes: List[Probe],
+    index: MinimizerIndex,
+    max_hits: int,
+    require_unique: bool,
+    min_span: Optional[int],
+    max_span: Optional[int],
+) -> None:
+    """向 fork 子进程注入只读探针表与索引（fork 下不产生额外序列化）。"""
+    import os
+
+    global _COVERAGE_PROBES, _COVERAGE_INDEX, _COVERAGE_MAX_HITS
+    global _COVERAGE_REQUIRE_UNIQUE, _COVERAGE_MIN_SPAN, _COVERAGE_MAX_SPAN
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    _COVERAGE_PROBES = probes
+    _COVERAGE_INDEX = index
+    _COVERAGE_MAX_HITS = int(max_hits)
+    _COVERAGE_REQUIRE_UNIQUE = bool(require_unique)
+    _COVERAGE_MIN_SPAN = min_span
+    _COVERAGE_MAX_SPAN = max_span
+
+
+def _coverage_index_chunk(indices: List[int]) -> List[tuple]:
+    """评估一个索引分块，只返回通过覆盖过滤的紧凑结果。"""
+    results: List[tuple] = []
+    for position in indices:
+        coverage = evaluate_probe_coverage(
+            _COVERAGE_PROBES[position], _COVERAGE_INDEX, max_hits=_COVERAGE_MAX_HITS
+        )
+        if _COVERAGE_REQUIRE_UNIQUE and not coverage.unique:
+            continue
+        span = coverage.coverage_span
+        if _COVERAGE_MIN_SPAN is not None and span < _COVERAGE_MIN_SPAN:
+            continue
+        if _COVERAGE_MAX_SPAN is not None and span > _COVERAGE_MAX_SPAN:
+            continue
+        results.append(
+            (
+                position,
+                coverage.ref_id,
+                coverage.hit_count,
+                coverage.unique,
+                tuple(sorted(coverage.covered_positions)),
+            )
+        )
+    return results
+
+
+def parallel_kept_coverages(
+    probes: List[Probe],
+    index: MinimizerIndex,
+    workers: int,
+    *,
+    max_hits: int = 1,
+    require_unique: bool = True,
+    min_span: Optional[int] = None,
+    max_span: Optional[int] = None,
+) -> tuple[List[Probe], List[ProbeCoverage]]:
+    """并行评估覆盖并直接返回保序的保留探针与覆盖对象。"""
+    from extarg.common.parallel import chunked, ordered_map
+
+    if not probes:
+        return [], []
+    chunk_size = max(256, (len(probes) + workers * 8 - 1) // (workers * 8))
+    chunks = chunked(list(range(len(probes))), chunk_size)
+    parts = ordered_map(
+        _coverage_index_chunk,
+        chunks,
+        workers,
+        initializer=_init_coverage_worker,
+        initargs=(probes, index, max_hits, require_unique, min_span, max_span),
+    )
+    kept_probes: List[Probe] = []
+    kept_coverages: List[ProbeCoverage] = []
+    for part in parts:
+        for position, ref_id, hit_count, unique, positions in part:
+            probe = probes[position]
+            kept_probes.append(probe)
+            kept_coverages.append(
+                ProbeCoverage(
+                    probe=probe,
+                    ref_id=ref_id,
+                    hit_count=hit_count,
+                    unique=unique,
+                    covered_positions=set(positions),
+                )
+            )
+    return kept_probes, kept_coverages
+
