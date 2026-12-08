@@ -68,12 +68,16 @@ def _build_path(nodes: List[str], graph: DeBruijnGraph) -> AssemblyPath:
     )
 
 
+DEFAULT_MAX_EXPANSIONS = 20000
+
+
 def enumerate_paths(
     graph: DeBruijnGraph,
     start_node: str,
     end_node: str,
     max_paths: int = 10,
     max_length: int = 500,
+    max_expansions: int = DEFAULT_MAX_EXPANSIONS,
 ) -> List[AssemblyPath]:
     """Enumerate paths between two nodes in a de Bruijn graph.
 
@@ -83,6 +87,7 @@ def enumerate_paths(
         end_node: End node label.
         max_paths: Maximum number of paths to return.
         max_length: Maximum allowed reconstructed sequence length.
+        max_expansions: Hard cap on DFS node expansions to bound runtime.
 
     Returns:
         A list of up to ``max_paths`` AssemblyPath objects sorted by total
@@ -99,12 +104,20 @@ def enumerate_paths(
         return []
 
     results: List[AssemblyPath] = []
+    expansions = 0
+    limit = max(1, int(max_expansions))
 
     def dfs(current: str, path_nodes: List[str], visited: Set[str]) -> None:
+        nonlocal expansions
+        if len(results) >= max_paths or expansions >= limit:
+            return
         if current == end_node:
             results.append(_build_path(path_nodes, graph))
             return
         for nxt in sorted(graph.successors(current)):
+            if len(results) >= max_paths or expansions >= limit:
+                return
+            expansions += 1
             if nxt in visited:
                 continue
             new_len = (len(path_nodes)) + graph.k - 1

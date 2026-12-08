@@ -740,20 +740,13 @@ def _init_assemble_worker(
 
 
 def _assemble_single_probe(probe: Any) -> Any:
-    """对单个 probe 执行路径筛选与双向延伸，失败返回 None。"""
+    """对单个 probe 执行局部延伸，失败返回 None。"""
     from extarg.assemble.contigs import extract_neighborhood
-    from extarg.assemble.pathex import select_paths
     from extarg.assemble.walk import SeedNotFoundError, extend_from_seed
     from extarg.common.fastx import SequenceRecord
 
     graph = _ASSEMBLE_GRAPH
     if graph.k <= 1 or len(probe.seq) < graph.k:
-        return None
-    prefix = probe.seq[: graph.k - 1]
-    suffix = probe.seq[-(graph.k - 1) :]
-    if not select_paths(
-        graph, prefix, suffix, expected_length=len(probe.seq), max_paths=1
-    ):
         return None
     seed = SequenceRecord(identifier=probe.probe_id, sequence=probe.seq)
     try:
