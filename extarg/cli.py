@@ -82,6 +82,7 @@ def _add_pipeline_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--hmmpress", type=Path, default=None, help="hmmpress 可执行文件路径，默认从 PATH 查找")
     parser.add_argument("--hmmscan", type=Path, default=None, help="hmmscan 可执行文件路径，默认从 PATH 查找")
     parser.add_argument("--hmmpress-timeout", type=_positive_int, default=7200, help="hmmpress 超时秒数")
+    parser.add_argument("--hmmscan-timeout", type=_positive_int, default=3600, help="hmmscan 超时秒数")
     parser.add_argument("--mge-panel", type=Path, default=None, help="build-db 的 MGE 面板 FASTA")
     parser.add_argument("--mrg-panel", type=Path, default=None, help="build-db 的 MRG 面板 FASTA")
     parser.add_argument("--mrg-mode", choices=("blastn", "blastx"), default="blastx", help="MRG 检索模式；默认 blastx 使用蛋白面板")

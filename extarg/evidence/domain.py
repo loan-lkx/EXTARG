@@ -545,6 +545,7 @@ def search_domain_hmm(
     step: str = "search",
     min_orf_aa: int = 20,
     use_ga: bool = True,
+    timeout: int = 3600,
 ) -> List[DomainHit]:
     """用 Pfam-A HMM 扫描 contig 六框翻译产物并产出核酸坐标 DomainHit。
 
@@ -584,6 +585,7 @@ def search_domain_hmm(
             evalue=evalue,
             journal_path=str(journal_path) if journal_path is not None else None,
             step=step,
+            timeout=timeout,
         )
     finally:
         if not temporary.closed:
