@@ -1138,8 +1138,6 @@ def dispatch_step(step: str, params: dict[str, Any], *, force: bool = False) -> 
         status = journal.last_status(log_path, step)
         if status == journal.COMPLETED:
             return "skipped"
-        if status == journal.FAILED:
-            return "skipped"
 
     start_detail = _assemble_start_detail(params) if step == "assemble" else ""
     journal.log_start(log_path, step, start_detail)
@@ -1171,6 +1169,8 @@ _OVERWRITE_KEYS: dict[str, str] = {
     "probe": "overwrite_probe",
     "mine": "overwrite_mine",
     "assemble": "overwrite_assemble",
+    "search": "overwrite_search",
+    "evidence": "overwrite_evidence",
     "score": "overwrite_score",
     "report": "overwrite_report",
 }

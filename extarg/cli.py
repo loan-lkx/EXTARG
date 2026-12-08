@@ -104,6 +104,8 @@ def _add_pipeline_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--overwrite-probe", action="store_true", help="覆盖已有 probe.tsv 并强制重跑")
     parser.add_argument("--run-mine", action=argparse.BooleanOptionalAction, default=True, help="是否执行 mine")
     parser.add_argument("--overwrite-mine", action="store_true", help="覆盖已有 recruit.tsv 并强制重跑")
+    parser.add_argument("--overwrite-search", action="store_true", help="忽略 search 已完成状态并强制重跑 search")
+    parser.add_argument("--overwrite-evidence", action="store_true", help="忽略 evidence 已完成状态并强制重跑 evidence")
     parser.add_argument("--run-score", action=argparse.BooleanOptionalAction, default=True, help="是否在 search/evidence 后执行 score")
     parser.add_argument("--overwrite-score", action="store_true", help="覆盖已有 score 产物并强制重跑 score")
     parser.add_argument("--run-report", action=argparse.BooleanOptionalAction, default=True, help="是否在 score 后渲染 report")

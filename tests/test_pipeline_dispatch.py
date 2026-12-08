@@ -42,10 +42,10 @@ def test_dispatch_step_routes_and_logs(
     assert journal.last_status(_journal_path(params), "probe") == journal.COMPLETED
 
 
-def test_dispatch_skips_completed_and_failed(
+def test_dispatch_skips_completed_but_reruns_failed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """已完成与失败步骤默认均跳过，不自动重试。"""
+    """???????????????????"""
     params = _params(tmp_path)
     calls: list[str] = []
     for step in pipeline.STEP_ORDER:
@@ -57,8 +57,8 @@ def test_dispatch_skips_completed_and_failed(
     journal.log_fail(_journal_path(params), "mine")
 
     assert pipeline.dispatch_step("probe", params) == "skipped"
-    assert pipeline.dispatch_step("mine", params) == "skipped"
-    assert calls == []
+    assert pipeline.dispatch_step("mine", params) == "executed"
+    assert calls == ["mine"]
 
 
 def test_dispatch_force_reruns_failed_step(
@@ -135,7 +135,7 @@ def test_build_db_inputs_ignore_domain_mode(tmp_path: Path) -> None:
 def test_run_workflow_respects_journal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """一键流程跳过已完成/失败步骤，只执行剩余步骤。"""
+    """????????????????????"""
     params = _params(tmp_path)
     calls: list[str] = []
     for step in pipeline.STEP_ORDER:
@@ -146,8 +146,7 @@ def test_run_workflow_respects_journal(
     journal.log_complete(_journal_path(params), "probe")
     journal.log_fail(_journal_path(params), "mine")
     pipeline.run_workflow(params, resume=False)
-    assert calls == ["assemble", "search", "evidence", "score", "report"]
-
+    assert calls == ["mine", "assemble", "search", "evidence", "score", "report"]
 
 def test_show_status_reads_journal(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """状态查询应按 STEP_ORDER 输出中文状态。"""
