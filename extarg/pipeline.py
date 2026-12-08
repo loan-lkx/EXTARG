@@ -950,7 +950,7 @@ def _run_search(params: dict[str, Any]) -> None:
     if params.get("mrg", True):
         mrg_hits = mrg.search_mrg_panel(contigs_path, db_dir / "mrg", **mrg_common)
         mrg.write_mrg_hits(mrg_hits, hits_dir / "mrg_hits.tsv")
-    if params.get("taxonomy", True):
+    if params.get("taxonomy", params.get("tax", True)):
         taxonomy_map = params.get("taxonomy_map") or params.get("taxonomy_tsv")
         tax_hits = taxonomy.search_taxonomy_markers(
             contigs_path,

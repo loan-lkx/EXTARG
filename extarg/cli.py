@@ -87,6 +87,12 @@ def _add_pipeline_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--mrg-panel", type=Path, default=None, help="build-db 的 MRG 面板 FASTA")
     parser.add_argument("--mrg-mode", choices=("blastn", "blastx"), default="blastx", help="MRG 检索模式；默认 blastx 使用蛋白面板")
     parser.add_argument("--blastx", type=Path, default=None, help="blastx 可执行文件路径，默认从 PATH 查找")
+
+    parser.add_argument("--arg", action=argparse.BooleanOptionalAction, default=True, help="???? ARG ??")
+    parser.add_argument("--mge", action=argparse.BooleanOptionalAction, default=True, help="???? MGE ??")
+    parser.add_argument("--mrg", action=argparse.BooleanOptionalAction, default=True, help="???? MRG ??")
+    parser.add_argument("--tax", action=argparse.BooleanOptionalAction, default=True, help="???????????")
+    parser.add_argument("--domain", action=argparse.BooleanOptionalAction, default=True, help="?????????????")
     _add_runtime_args(parser)
     parser.add_argument("--resume", action="store_true", help="依据状态日志跳过已完成步骤")
     parser.add_argument("--k-long", type=_k_list, default="31,55", help="长 k-mer 探针长度")
