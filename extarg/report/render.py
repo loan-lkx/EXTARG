@@ -34,7 +34,7 @@ class ReportRenderError(RuntimeError):
 
 
 def required_paths(run_dir: str | Path) -> dict[str, Path]:
-    """返回渲染报告所需的全部输入路径，全部由 run_dir 推导。"""
+    """??????????????????? run_dir ???"""
     root = Path(run_dir)
     score_dir = root / "score"
     hits_dir = root / "hits"
@@ -51,6 +51,14 @@ def required_paths(run_dir: str | Path) -> dict[str, Path]:
     }
 
 
+def optional_hit_paths(run_dir: str | Path) -> dict[str, Path]:
+    """?? hits ??????????????? --no-domain/--no-tax??"""
+    root = Path(run_dir)
+    hits_dir = root / "hits"
+    return {
+        "tax_hits": hits_dir / "tax_hits.tsv",
+        "domain_hits": hits_dir / "domain_hits.tsv",
+    }
 def report_paths(run_dir: str | Path) -> dict[str, Path]:
     """返回三类报告产物路径，全部由 run_dir 推导。"""
     report_dir = Path(run_dir) / "report"
@@ -60,16 +68,16 @@ def report_paths(run_dir: str | Path) -> dict[str, Path]:
 
 
 def validate_inputs(run_dir: str | Path) -> dict[str, Path]:
-    """检查全部输入文件存在；缺失时一次性报出，避免静默生成空报告。"""
+    """????????????????????tax/domain hits ?????"""
     paths = required_paths(run_dir)
-    missing = [str(path) for path in paths.values() if not path.is_file()]
+    optional = set(optional_hit_paths(run_dir))
+    missing = [
+        str(path) for name, path in paths.items()
+        if name not in optional and not path.is_file()
+    ]
     if missing:
-        raise ReportRenderError(
-            "报告输入缺失：" + "、".join(sorted(missing))
-        )
+        raise ReportRenderError("???????" + "?".join(sorted(missing)))
     return paths
-
-
 def report_outputs_valid(run_dir: str | Path) -> bool:
     """检查 report 三份产物均存在且非空，用于幂等跳过。"""
     paths = report_paths(run_dir)
@@ -85,7 +93,7 @@ def _read_json(path: Path) -> Any:
 
 
 def _load_inputs(paths: dict[str, Path]) -> dict[str, Any]:
-    """加载 score/evidence/hits 输入，保留原始对象供只读渲染。"""
+    """?? score/evidence/hits ???????????????????? hits ?????"""
     try:
         return {
             "features": _read_json(paths["features"]),
@@ -95,15 +103,13 @@ def _load_inputs(paths: dict[str, Path]) -> dict[str, Any]:
             "arg_hits": arg.load_arg_hits(paths["arg_hits"]),
             "mge_hits": mge.load_mge_hits(paths["mge_hits"]),
             "mrg_hits": mrg.load_mrg_hits(paths["mrg_hits"]),
-            "tax_hits": taxonomy.load_tax_hits(paths["tax_hits"]),
-            "domain_hits": domain.load_domain_hits(paths["domain_hits"]),
+            "tax_hits": taxonomy.load_tax_hits(paths["tax_hits"]) if paths["tax_hits"].is_file() else [],
+            "domain_hits": domain.load_domain_hits(paths["domain_hits"]) if paths["domain_hits"].is_file() else [],
         }
     except ReportRenderError:
         raise
     except Exception as exc:
-        raise ReportRenderError(f"报告输入读取失败：{exc}") from exc
-
-
+        raise ReportRenderError(f"?????????{exc}") from exc
 def _format_optional(value: Any) -> str:
     """空值写 NA，布尔写小写 true/false，其他值保持字符串。"""
     if value is None:
