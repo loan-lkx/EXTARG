@@ -34,7 +34,7 @@ class ReportRenderError(RuntimeError):
 
 
 def required_paths(run_dir: str | Path) -> dict[str, Path]:
-    """??????????????????? run_dir ???"""
+    """返回渲染报告所需的全部输入路径，全部由 run_dir 推导。"""
     root = Path(run_dir)
     score_dir = root / "score"
     hits_dir = root / "hits"
@@ -52,13 +52,15 @@ def required_paths(run_dir: str | Path) -> dict[str, Path]:
 
 
 def optional_hit_paths(run_dir: str | Path) -> dict[str, Path]:
-    """?? hits ??????????????? --no-domain/--no-tax??"""
+    """返回可选 hits 输入路径，可能因 --no-domain/--no-tax 缺失。"""
     root = Path(run_dir)
     hits_dir = root / "hits"
     return {
         "tax_hits": hits_dir / "tax_hits.tsv",
         "domain_hits": hits_dir / "domain_hits.tsv",
     }
+
+
 def report_paths(run_dir: str | Path) -> dict[str, Path]:
     """返回三类报告产物路径，全部由 run_dir 推导。"""
     report_dir = Path(run_dir) / "report"
@@ -68,7 +70,7 @@ def report_paths(run_dir: str | Path) -> dict[str, Path]:
 
 
 def validate_inputs(run_dir: str | Path) -> dict[str, Path]:
-    """????????????????????tax/domain hits ?????"""
+    """检查必需输入文件存在；tax/domain hits 为可选，缺失时不报错。"""
     paths = required_paths(run_dir)
     optional = set(optional_hit_paths(run_dir))
     missing = [
@@ -76,8 +78,10 @@ def validate_inputs(run_dir: str | Path) -> dict[str, Path]:
         if name not in optional and not path.is_file()
     ]
     if missing:
-        raise ReportRenderError("???????" + "?".join(sorted(missing)))
+        raise ReportRenderError("报告输入缺失：" + "、".join(sorted(missing)))
     return paths
+
+
 def report_outputs_valid(run_dir: str | Path) -> bool:
     """检查 report 三份产物均存在且非空，用于幂等跳过。"""
     paths = report_paths(run_dir)
@@ -93,7 +97,7 @@ def _read_json(path: Path) -> Any:
 
 
 def _load_inputs(paths: dict[str, Path]) -> dict[str, Any]:
-    """?? score/evidence/hits ???????????????????? hits ?????"""
+    """加载 score/evidence/hits 输入；缺失的可选 hits 以空列表降级。"""
     try:
         return {
             "features": _read_json(paths["features"]),
@@ -109,7 +113,9 @@ def _load_inputs(paths: dict[str, Path]) -> dict[str, Any]:
     except ReportRenderError:
         raise
     except Exception as exc:
-        raise ReportRenderError(f"?????????{exc}") from exc
+        raise ReportRenderError(f"报告输入读取失败：{exc}") from exc
+
+
 def _format_optional(value: Any) -> str:
     """空值写 NA，布尔写小写 true/false，其他值保持字符串。"""
     if value is None:

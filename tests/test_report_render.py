@@ -145,7 +145,7 @@ def test_render_report_rejects_missing_inputs(tmp_path: Path) -> None:
     with pytest.raises(ReportRenderError) as exc_info:
         render_report(run_dir)
     message = str(exc_info.value)
-    assert ("??????" in message or "missing" in message.lower() or "ReportRenderError" in message)
+    assert "报告输入缺失" in message
     assert str(required_paths(run_dir)["features"]) in message
     assert not (run_dir / "report").exists()
 

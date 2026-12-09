@@ -45,7 +45,7 @@ def test_dispatch_step_routes_and_logs(
 def test_dispatch_skips_completed_but_reruns_failed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """???????????????????"""
+    """已完成步骤跳过、失败步骤重新执行。"""
     params = _params(tmp_path)
     calls: list[str] = []
     for step in pipeline.STEP_ORDER:
@@ -135,7 +135,7 @@ def test_build_db_inputs_ignore_domain_mode(tmp_path: Path) -> None:
 def test_run_workflow_respects_journal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """????????????????????"""
+    """run_workflow 依据 journal 状态跳过已完成步骤。"""
     params = _params(tmp_path)
     calls: list[str] = []
     for step in pipeline.STEP_ORDER:
