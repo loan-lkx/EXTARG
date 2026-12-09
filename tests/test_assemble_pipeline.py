@@ -77,6 +77,44 @@ def test_assemble_entry_writes_contigs_and_report(tmp_path):
     assert journal.last_status(str(params["journal"]), "assemble") == journal.COMPLETED
 
 
+def _write_fasta(path, records):
+    path.write_text(
+        "".join(f">{name}\n{seq}\n" for name, seq in records),
+        encoding="utf-8",
+    )
+
+
+def test_assemble_uses_neighborhood_expansion(tmp_path):
+    run_dir = tmp_path / "S1"
+    seed = tmp_path / "queries.fa"
+    source = tmp_path / "reads.fa"
+    _write_fasta(seed, [("seed", "TTACGTTGCA")])
+    _write_fasta(source, [("seed", "TTACGTTGCA"), ("neighbor", "TGCAGGGGCC")])
+    probe = run_dir / "probe.tsv"
+    _write_probe(probe, seq="ACGTT", k=4, source="seed", position=2)
+    params = _params(
+        tmp_path,
+        queries=seed,
+        r1=source,
+        probe=probe,
+        kmer_size=4,
+        min_coverage=1,
+        neighborhood_size=20,
+        neighbor_radius=1,
+        neighbor_k=4,
+        neighbor_flank=4,
+        neighbor_min_support=1,
+    )
+
+    assert pipeline.dispatch_step("assemble", params) == "executed"
+    neighborhood = run_dir / "neighborhood_reads.fasta"
+    assert neighborhood.is_file()
+    text = neighborhood.read_text(encoding="utf-8")
+    assert ">seed" in text
+    assert ">neighbor" in text
+    assert params["neighbor_reads"] == str(neighborhood)
+
+
 def test_assemble_entry_is_idempotent_and_reusable(tmp_path):
     reads = tmp_path / "reads.fa"
     reads.write_text(">r1\nTAAABCD\n", encoding="utf-8")

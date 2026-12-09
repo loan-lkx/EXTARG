@@ -697,6 +697,62 @@ def _recruited_probe_ids(path: Path) -> Optional[set[str]]:
     return ids
 
 
+_NEIGHBOR_SOURCE_KEYS = ("r1", "r2", "input_fasta")
+
+
+def _neighbor_read_sources(params: dict[str, Any], exclude: Path) -> list[Path]:
+    """收集可用于邻域扩展的原始 reads 路径，去重并排除种子文件。"""
+    sources: list[Path] = []
+    seen: set[str] = set()
+    for key in _NEIGHBOR_SOURCE_KEYS:
+        value = params.get(key)
+        if value in (None, ""):
+            continue
+        path = _as_path(value)
+        if not path.is_file() or path.resolve() == exclude.resolve():
+            continue
+        marker = str(path.resolve())
+        if marker in seen:
+            continue
+        seen.add(marker)
+        sources.append(path)
+    return sources
+
+
+def _apply_neighborhood(
+    params: dict[str, Any], run_dir: Path, seed_path: Path
+) -> Path:
+    """按需从种子读段向外招募邻近 reads，返回供组装使用的 FASTA。"""
+    from extarg.seeds.neighborhood import expand_neighborhood
+
+    sources = _neighbor_read_sources(params, seed_path)
+    if not sources:
+        raise PipelineStepError(
+            "assemble",
+            "启用 --neighbor-radius 需提供 --r1/--r2/--input-fasta 作为邻域读段来源，"
+            "且不能与种子 queries.fasta 相同",
+        )
+    max_reads = params.get("max_neighbor_reads")
+    output = _as_path(
+        params.get("neighbor_reads_output") or run_dir / "neighborhood_reads.fasta"
+    )
+    try:
+        result = expand_neighborhood(
+            seed_path,
+            sources,
+            output,
+            k=int(params.get("neighbor_k") or _first_k(params.get("k_long"), 31)),
+            flank=int(params["neighbor_flank"]) if params.get("neighbor_flank") else None,
+            min_support=int(params.get("neighbor_min_support", 2) or 2),
+            max_rounds=int(params.get("neighbor_radius", 0) or 0),
+            max_reads=int(max_reads) if max_reads else None,
+        )
+    except ValueError as exc:
+        raise PipelineStepError("assemble", f"邻域扩展失败：{exc}") from exc
+    params["neighbor_reads"] = str(result.output)
+    return result.output
+
+
 def _assemble_start_detail(params: dict[str, Any]) -> str:
     """生成 assemble 步骤开始时的 journal 摘要。"""
     run_dir = _run_dir(params)
@@ -811,6 +867,9 @@ def _run_assemble(params: dict[str, Any]) -> dict[str, Any]:
         raise PipelineStepError("assemble", f"输入序列不存在：{reads_path}")
     if not _probe_outputs_valid(probe_path):
         raise PipelineStepError("assemble", f"有效 probe.tsv 不存在：{probe_path}")
+
+    if int(params.get("neighbor_radius", 0) or 0) > 0:
+        reads_path = _apply_neighborhood(params, run_dir, reads_path)
 
     kmer_size = int(params.get("kmer_size") or _first_k(params.get("k_long", DEFAULT_KMER_SIZE), DEFAULT_KMER_SIZE))
     min_coverage = max(1, int(params.get("min_coverage", DEFAULT_ASSEMBLE_MIN_COVERAGE)))

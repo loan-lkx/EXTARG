@@ -132,6 +132,8 @@ extarg run S1 \
 
 `run` 与别名 `pipeline` 共享同一组参数：配置建库输入时先执行 `build-db`，随后按 `probe → mine → search → evidence → score → report` 顺序分发。`probe.tsv`、`recruit.tsv` 与 `queries.fasta` 落在 `<workdir>/<SAMPLE>/`，score 与 report 产物分别落在 `<workdir>/<SAMPLE>/score/` 与 `<workdir>/<SAMPLE>/report/`。使用 `--no-run-probe` / `--no-run-mine` 可跳过入口步骤，`--overwrite-probe` / `--overwrite-mine` 可强制重算；`--no-run-score`、`--overwrite-score`、`--no-run-report`、`--overwrite-report` 对下游步骤含义相同。
 
+局部组装前可选启用受控邻域招募：`--neighbor-radius N` 从 `queries.fasta` 的种子读段出发，按末端 k-mer 逐跳从 `--r1` / `--r2` / `--input-fasta` 的原始 reads 中招募邻近序列，合并写出 `<run_dir>/neighborhood_reads.fasta` 作为组装输入。`--neighbor-k`、`--neighbor-flank`、`--neighbor-min-support`、`--max-neighbor-reads` 分别控制边界 k-mer 长度、首尾窗口、最小共享 k-mer 数与输出读段上限；`N=0`（默认）关闭该功能，直接使用 `queries.fasta`。为便于组装接续，反向互补命中的读段会按边界方向输出。每一跳都要完整扫描一遍 reads，半径越大越慢，建议先用小半径并配合 `--max-neighbor-reads`。
+
 
 
 ### 3. 分步执行（调试与消融）
@@ -193,7 +195,7 @@ tax 证据以完整七级分类为主，分类高阶域仅作为层级名称，�
 | `report/neighborhood.svg` | 基于 hits 与 evidence 画像绘制的邻域基因图，可被 XML 解析 |
 | `report/report.html` | 自包含离线 HTML，内嵌 CSS 与邻域图，展示归属、置信与证据摘要 |
 
-局部组装默认在 `mine` 后、`search` 前执行：先用 `probe.tsv` 与 `recruit.tsv` 定位召回 seed，再做 de Bruijn 建图、低覆盖 tip 修剪、bubble 合并/歧义保留、双向 seed 延伸和邻域截断；遇到分支、多路径、低覆盖或邻域半径上限时输出部分 contig 并在 `assembly_report.json` 标记 `incomplete`。一键流程可用 `--no-assemble` 跳过，仍以 `queries.fasta` 送检；也可单独运行 `extarg assemble --run-dir <run_dir>`。k-mer、最低覆盖度和邻域大小分别由 `--kmer-size`、`--min-coverage`、`--neighborhood-size` 配置，默认取首个 `k-long`、1 和 5000。当前实现只产出 contig 序列与质检信息，不写出 `graph.gfa`，也不改写上游 hit、evidence 画像或归属结果。
+局部组装默认在 `mine` 后、`search` 前执行：先用 `probe.tsv` 与 `recruit.tsv` 定位召回 seed，再做 de Bruijn 建图、低覆盖 tip 修剪、bubble 合并/歧义保留、双向 seed 延伸和邻域截断；遇到分支、多路径、低覆盖或邻域半径上限时输出部分 contig 并在 `assembly_report.json` 标记 `incomplete`。一键流程可用 `--no-assemble` 跳过，仍以 `queries.fasta` 送检；也可单独运行 `extarg assemble --run-dir <run_dir>`。k-mer、最低覆盖度和邻域大小分别由 `--kmer-size`、`--min-coverage`、`--neighborhood-size` 配置，默认取首个 `k-long`、1 和 5000。启用 `--neighbor-radius` 时，会先以种子读段为中心逐跳招募邻近 reads（写出 `neighborhood_reads.fasta`），再只在该子集上建图，从而在不建全样本图的前提下把邻域放大到可能覆盖 16S 等侧翼标记；这也意味着 tax 证据的命中仍取决于 16S 能否与 ARG 邻域连通。当前实现只产出 contig 序列与质检信息，不写出 `graph.gfa`，也不改写上游 hit、evidence 画像或归属结果。
 
 `attribution_result.tsv` 固定字段：
 `contig_id`、`arg_family`、`arg_allele`、`evalue`、`identity`、`coverage`、`tax_assignment`、`tax_confidence`、`mge_linked`、`mrg_cooccur`、`synteny_score`、`final_confidence`、`locus_span`、`mobility_level`、`mobility_evidence`、`replicon_type`、`replicon_confidence`。`arg_family` / `arg_allele` 由 `evidence.arg.call_arg_family` 基于 ARG 比对行与参考面板元数据判定，不再固定写 `NA`；可通过 `score --arg-panel` 或一键流程同名参数提供 FASTA/TSV 面板，缺省时回退 hit subject 元数据。家族阈值默认为 identity ≥ 0.60、coverage ≥ 0.50，等位阈值默认为 identity ≥ 0.80、coverage ≥ 0.60，家族/等位得分差 ≤ 0.05 视为歧义；无命中、低 identity、跨家族歧义写 `NA`，面板缺等位元数据时只报家族。其它缺失证据统一写 `NA`，布尔值写 `true`/`false`，所有浮点置信度钳位在 `[0, 1]`；`report/result.json` 的 `score_fields` 直接复制这些结论，不重新判定。
