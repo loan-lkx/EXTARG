@@ -39,6 +39,38 @@ def _domtblout_row() -> str:
     return " ".join(fields) + "\n"
 
 
+@pytest.mark.parametrize(
+    ("timeout", "expected"),
+    [(None, None), (0, None), (-5, None), (123, 123)],
+)
+def test_run_hmmscan_timeout_passthrough(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    timeout: int | None,
+    expected: int | None,
+) -> None:
+    """timeout=None/<=0 关闭硬超时，正数按秒传入 subprocess。"""
+    hmm = tmp_path / "domain.hmm"
+    sequences = tmp_path / "orfs.fasta"
+    sequences.write_text(">orf1\nMKT\n", encoding="utf-8")
+    captured: dict[str, object] = {}
+
+    def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        captured.update(kwargs)
+        Path(command[command.index("--domtblout") + 1]).write_text(
+            _domtblout_row(), encoding="utf-8"
+        )
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(hmmer.subprocess, "run", fake_run)
+    hits = hmmer.run_hmmscan(
+        hmmer.HmmerRunner(), hmm, sequences, timeout=timeout
+    )
+
+    assert len(hits) == 1
+    assert captured["timeout"] is expected
+
+
 def test_hmmpress_success_and_idempotent(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

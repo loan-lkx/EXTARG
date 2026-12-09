@@ -17,6 +17,14 @@ def _positive_int(value: str) -> int:
     return number
 
 
+def _non_negative_int(value: str) -> int:
+    """把字符串参数校验为非负整数；0 表示不设硬超时。"""
+    number = int(value)
+    if number < 0:
+        raise argparse.ArgumentTypeError("必须为非负整数")
+    return number
+
+
 def _k_list(value: str) -> str:
     """校验逗号分隔的 k-mer 长度列表，例如 31,55。"""
     parts = value.split(",")
@@ -81,8 +89,8 @@ def _add_pipeline_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--domain-hmm-cut-ga", action=argparse.BooleanOptionalAction, default=True, help="hmmscan 是否使用 Pfam GA 阈值（--cut_ga）")
     parser.add_argument("--hmmpress", type=Path, default=None, help="hmmpress 可执行文件路径，默认从 PATH 查找")
     parser.add_argument("--hmmscan", type=Path, default=None, help="hmmscan 可执行文件路径，默认从 PATH 查找")
-    parser.add_argument("--hmmpress-timeout", type=_positive_int, default=7200, help="hmmpress 超时秒数")
-    parser.add_argument("--hmmscan-timeout", type=_positive_int, default=3600, help="hmmscan 超时秒数")
+    parser.add_argument("--hmmpress-timeout", type=_non_negative_int, default=7200, help="hmmpress 超时秒数；0 表示不设硬超时")
+    parser.add_argument("--hmmscan-timeout", type=_non_negative_int, default=0, help="hmmscan 超时秒数；0 表示不设硬超时（默认）")
     parser.add_argument("--mge-panel", type=Path, default=None, help="build-db 的 MGE 面板 FASTA")
     parser.add_argument("--mrg-panel", type=Path, default=None, help="build-db 的 MRG 面板 FASTA")
     parser.add_argument("--mrg-mode", choices=("blastn", "blastx"), default="blastx", help="MRG 检索模式；默认 blastx 使用蛋白面板")
@@ -152,7 +160,7 @@ def build_parser() -> argparse.ArgumentParser:
     build_db.add_argument("--domain-hmm", type=Path, default=None, help="Pfam-A HMM 文件或 .hmm.gz（hmm 通路）")
     build_db.add_argument("--domain-mode", choices=("blastn", "hmm"), default="hmm", help="保守结构域检索模式：hmm（默认，Pfam-A HMM）或 blastn（marker 回退）")
     build_db.add_argument("--hmmpress", type=Path, default=None, help="hmmpress 可执行文件路径，默认从 PATH 查找")
-    build_db.add_argument("--hmmpress-timeout", type=_positive_int, default=7200, help="hmmpress 超时秒数")
+    build_db.add_argument("--hmmpress-timeout", type=_non_negative_int, default=7200, help="hmmpress 超时秒数；0 表示不设硬超时")
     build_db.add_argument("--mge-panel", type=Path, required=True, help="MGE 面板 FASTA")
     build_db.add_argument("--mrg-panel", type=Path, required=True, help="MRG 面板 FASTA")
     build_db.add_argument("--mrg-mode", choices=("blastn", "blastx"), default="blastx", help="MRG 建库模式；默认 blastx 建立蛋白库")
@@ -283,6 +291,7 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("--tax-profile-query", type=Path, default=None, help="样本级 16S 查询 FASTA/FASTQ(.gz)；默认回退 --input-fasta/--r1")
     search.add_argument("--tax-profile-max-queries", type=_positive_int, default=None, help="样本级 16S 查询截断上限，默认不限")
     search.add_argument("--domain", action=argparse.BooleanOptionalAction, default=True, help="启用或跳过蛋白保守结构域检索")
+    search.add_argument("--hmmscan-timeout", type=_non_negative_int, default=0, help="hmmscan 超时秒数；0 表示不设硬超时（默认）")
     _add_runtime_args(search)
     search.set_defaults(handler=_handle_search)
 

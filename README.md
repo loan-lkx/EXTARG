@@ -88,6 +88,8 @@ extarg build-db --db refdb \
 
 `build-db` 会把 Pfam-A HMM 解压/复制为 `<db>/domain.hmm` 并执行 `hmmpress`，生成 `<db>/domain.hmm.h3{f,i,m,p}`；检索时 `hmmscan` 使用同一路径，因此 `.hmm` 与四个索引文件需同时保留。若只使用旧的 marker 代表序列通路，显式加 `--domain-mode blastn --domain-marker-fasta <fasta>`。全 Pfam 建库实测约 2m21s、产物约 7.5GB。
 
+`hmmscan` 默认不设硬超时（`--hmmscan-timeout 0`），避免全 Pfam 在 1 小时后被强制中断；需要保护时可显式设秒数，例如 `--hmmscan-timeout 21600`。`hmmpress` 默认 7200s，同样支持传 `0` 关闭硬超时。
+
 ### 1.1 开发用 Pfam 子集（可选）
 
 本地开发/回归可使用 725 条 ARG/MGE/MRG 相关 Pfam 子集，缩短建库与扫描时间；该子集**只替代 domain 证据通道**，ARG/MGE/MRG/tax 仍走各自独立库，最终论文结论仍应使用全 Pfam。

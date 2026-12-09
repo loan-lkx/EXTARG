@@ -79,14 +79,15 @@ def _log_hmmer_failure(journal_path: str | Path | None, step: str, detail: str) 
         journal.log_fail(str(journal_path), step, detail)
 
 
-def _run_command(command: list[str], *, timeout: int) -> None:
-    """以列表参数执行命令；调用方负责捕获具体异常。"""
+def _run_command(command: list[str], *, timeout: int | None) -> None:
+    """以列表参数执行命令；``timeout`` 为 None 或 <=0 时不设硬超时。"""
+    effective = None if timeout is None or timeout <= 0 else int(timeout)
     subprocess.run(
         command,
         check=True,
         capture_output=True,
         text=True,
-        timeout=timeout,
+        timeout=effective,
         shell=False,
     )
 
@@ -119,12 +120,12 @@ def run_hmmpress(
     journal_path: str | Path | None = None,
     step: str = "build-db",
     force: bool = False,
-    timeout: int = 7200,
+    timeout: int | None = 7200,
 ) -> Path:
     """调用 hmmpress 建立 HMM 索引；索引完整且未强制时跳过。
 
     只要存在任意一个索引文件，就使用 ``-f`` 覆盖，避免 hmmpress 因
-    “pressed file already exists” 失败。
+    “pressed file already exists” 失败。``timeout`` 为 None 或 <=0 时不设硬超时。
     """
     executable = str(program or runner.hmmpress or "hmmpress")
     target = Path(hmm)
@@ -221,12 +222,13 @@ def run_hmmscan(
     evalue: float = 1e-5,
     journal_path: str | Path | None = None,
     step: str = "search",
-    timeout: int = 3600,
+    timeout: int | None = None,
 ) -> list[HmmerDomainHit]:
     """调用 hmmscan 输出 domtblout 并解析。
 
     ``use_ga=True`` 时使用 Pfam 推荐的 ``--cut_ga`` 阈值；否则用 ``-E``。
     未指定 ``output`` 时使用临时文件，解析完成后自动清理。
+    ``timeout`` 为 None 或 <=0 时不设硬超时。
     """
     executable = str(program or runner.hmmscan or "hmmscan")
     effective_threads = runner.threads if threads is None else threads

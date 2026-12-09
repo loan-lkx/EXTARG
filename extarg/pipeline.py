@@ -1094,7 +1094,7 @@ def _run_search(params: dict[str, Any]) -> None:
                 step="search",
                 min_orf_aa=int(params.get("domain_min_orf_aa", 20)),
                 use_ga=bool(params.get("domain_hmm_cut_ga", True)),
-                timeout=int(params.get("hmmscan_timeout", 3600)),
+                timeout=int(params.get("hmmscan_timeout", 0)),
             )
         elif domain_mode == "blastn":
             domain_hits = domain.search_domain_markers(

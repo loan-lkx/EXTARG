@@ -247,6 +247,8 @@ def test_search_cli_routes_domain_hmm(
                 "10",
                 "--hmmscan",
                 str(hmmscan),
+                "--hmmscan-timeout",
+                "0",
             ]
         )
         == 0
@@ -255,6 +257,7 @@ def test_search_cli_routes_domain_hmm(
     assert captured["database"] == db_dir / "domain.hmm"
     assert captured["kwargs"]["min_orf_aa"] == 10
     assert captured["kwargs"]["hmmscan"] == hmmscan
+    assert captured["kwargs"]["timeout"] == 0
     hits = domain.load_domain_hits(workdir / "S1" / "hits" / "domain_hits.tsv")
     assert hits == [
         DomainHit(
@@ -315,6 +318,7 @@ def test_search_cli_honours_no_domain_switch(
                 "--tax-profile-query",
                 "--blastn",
                 "--hmmscan",
+                "--hmmscan-timeout",
                 "--domain-mode",
                 "--domain-min-orf-aa",
             ),
@@ -332,3 +336,34 @@ def test_cli_help_exposes_new_options(
     output = capsys.readouterr().out
     for option in expected:
         assert option in output
+
+
+def test_hmmscan_timeout_accepts_zero_and_rejects_negative() -> None:
+    """--hmmscan-timeout accepts 0 (disable) and rejects negative."""
+    parser = cli.build_parser()
+    args = parser.parse_args(
+        [
+            "search",
+            "S1",
+            "--db",
+            "db",
+            "--workdir",
+            "wd",
+            "--hmmscan-timeout",
+            "0",
+        ]
+    )
+    assert args.hmmscan_timeout == 0
+    with pytest.raises(SystemExit):
+        parser.parse_args(
+            [
+                "search",
+                "S1",
+                "--db",
+                "db",
+                "--workdir",
+                "wd",
+                "--hmmscan-timeout",
+                "-1",
+            ]
+        )

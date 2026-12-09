@@ -545,14 +545,14 @@ def search_domain_hmm(
     step: str = "search",
     min_orf_aa: int = 20,
     use_ga: bool = True,
-    timeout: int = 3600,
+    timeout: int | None = None,
 ) -> List[DomainHit]:
     """用 Pfam-A HMM 扫描 contig 六框翻译产物并产出核酸坐标 DomainHit。
 
     ORF 使用标准遗传密码，按终止符切分；至少 ``min_orf_aa`` 个氨基酸才
     进入 hmmscan。domtblout 的蛋白包络坐标映射回 contig 1-based 闭区间，
     同时保留反向链上的正确顺序。``use_ga=True`` 时使用 Pfam 推荐的
-    ``--cut_ga`` 阈值。
+    ``--cut_ga`` 阈值。``timeout`` 为 None 或 <=0 时不设硬超时。
     """
     contigs = _load_query_contigs(query_fasta)
     orfs = list(iter_orfs(contigs, min_orf_aa=min_orf_aa))
