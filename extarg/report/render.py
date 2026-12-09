@@ -47,6 +47,7 @@ def required_paths(run_dir: str | Path) -> dict[str, Path]:
         "mge_hits": hits_dir / "mge_hits.tsv",
         "mrg_hits": hits_dir / "mrg_hits.tsv",
         "tax_hits": hits_dir / "tax_hits.tsv",
+        "tax_profile": hits_dir / "tax_profile.tsv",
         "domain_hits": hits_dir / "domain_hits.tsv",
     }
 
@@ -57,6 +58,7 @@ def optional_hit_paths(run_dir: str | Path) -> dict[str, Path]:
     hits_dir = root / "hits"
     return {
         "tax_hits": hits_dir / "tax_hits.tsv",
+        "tax_profile": hits_dir / "tax_profile.tsv",
         "domain_hits": hits_dir / "domain_hits.tsv",
     }
 
@@ -108,6 +110,7 @@ def _load_inputs(paths: dict[str, Path]) -> dict[str, Any]:
             "mge_hits": mge.load_mge_hits(paths["mge_hits"]),
             "mrg_hits": mrg.load_mrg_hits(paths["mrg_hits"]),
             "tax_hits": taxonomy.load_tax_hits(paths["tax_hits"]) if paths["tax_hits"].is_file() else [],
+            "tax_profile": taxonomy.load_sample_tax_profile(paths["tax_profile"]) if paths["tax_profile"].is_file() else [],
             "domain_hits": domain.load_domain_hits(paths["domain_hits"]) if paths["domain_hits"].is_file() else [],
         }
     except ReportRenderError:
@@ -202,6 +205,9 @@ def build_result_document(inputs: dict[str, Any]) -> dict[str, Any]:
         "sample": sample,
         "locus_count": len(loci),
         "confidence_summary": confidence_summary,
+        "sample_tax_profile": [
+            profile.as_row() for profile in inputs.get("tax_profile") or []
+        ],
         "loci": loci,
     }
 
@@ -264,6 +270,9 @@ def build_evidence_summary(inputs: dict[str, Any]) -> dict[str, Any]:
     return {
         "hit_counts": hit_counts,
         "profiles": profiles,
+        "sample_tax_profile": [
+            profile.as_row() for profile in inputs.get("tax_profile") or []
+        ],
     }
 
 

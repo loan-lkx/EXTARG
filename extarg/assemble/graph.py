@@ -62,6 +62,35 @@ class DeBruijnGraph:
         self.k: int = k
         self.edges: Dict[str, Set[str]] = {}
         self.edge_counts: Dict[Tuple[str, str], int] = {}
+        self.rev_edges: Dict[str, Set[str]] = {}
+
+    def add_edge(self, left: str, right: str, coverage: int = 1) -> None:
+        """Add (or increment) a directed edge between two nodes.
+
+        Args:
+            left: Source node label.
+            right: Target node label.
+            coverage: Coverage increment applied to the edge.
+
+        Returns:
+            None.
+        """
+        self.edges.setdefault(left, set()).add(right)
+        self.edges.setdefault(right, set())
+        self.rev_edges.setdefault(right, set()).add(left)
+        self.rev_edges.setdefault(left, set())
+        key = (left, right)
+        self.edge_counts[key] = self.edge_counts.get(key, 0) + coverage
+
+    def _rebuild_reverse(self) -> None:
+        """Rebuild the reverse adjacency index from edge counts and nodes."""
+        reverse: Dict[str, Set[str]] = {}
+        for left, right in self.edge_counts:
+            reverse.setdefault(right, set()).add(left)
+            reverse.setdefault(left, set())
+        for node in self.edges:
+            reverse.setdefault(node, set())
+        self.rev_edges = reverse
 
     def add_sequence(self, seq: str, coverage: int = 1) -> None:
         """Add a sequence to the graph.
@@ -77,12 +106,7 @@ class DeBruijnGraph:
             return
         for i in range(len(seq) - self.k + 1):
             kmer = seq[i : i + self.k]
-            left = kmer[:-1]
-            right = kmer[1:]
-            self.edges.setdefault(left, set()).add(right)
-            self.edges.setdefault(right, self.edges.get(right, set()))
-            key = (left, right)
-            self.edge_counts[key] = self.edge_counts.get(key, 0) + coverage
+            self.add_edge(kmer[:-1], kmer[1:], coverage)
 
     @property
     def nodes(self) -> Set[str]:
@@ -91,13 +115,7 @@ class DeBruijnGraph:
         Returns:
             A set of all (k-1)-mer node labels present in the graph.
         """
-        node_set: Set[str] = set(self.edges.keys())
-        for succs in self.edges.values():
-            node_set.update(succs)
-        for left, right in self.edge_counts.keys():
-            node_set.add(left)
-            node_set.add(right)
-        return node_set
+        return set(self.edges)
 
     @property
     def num_edges(self) -> int:
@@ -128,11 +146,7 @@ class DeBruijnGraph:
         Returns:
             A set of predecessor node labels.
         """
-        preds: Set[str] = set()
-        for (left, right), _ in self.edge_counts.items():
-            if right == node:
-                preds.add(left)
-        return preds
+        return set(self.rev_edges.get(node, ()))
 
 
 def build_debruijn_graph(
@@ -201,6 +215,7 @@ def _copy_graph(graph: DeBruijnGraph) -> DeBruijnGraph:
         new_graph.edges[node] = set(succs)
     for edge, count in graph.edge_counts.items():
         new_graph.edge_counts[edge] = count
+    new_graph._rebuild_reverse()
     return new_graph
 
 
@@ -242,6 +257,7 @@ def prune_low_coverage(
     for left, right in new_graph.edge_counts.keys():
         new_graph.edges.setdefault(left, set())
         new_graph.edges.setdefault(right, set())
+    new_graph._rebuild_reverse()
     return new_graph
 
 
@@ -315,12 +331,15 @@ def _remove_path(graph: DeBruijnGraph, path: List[str]) -> None:
             graph.edges[edge[0]].discard(edge[1])
         graph.edges.setdefault(edge[0], graph.edges.get(edge[0], set()))
         graph.edges.setdefault(edge[1], graph.edges.get(edge[1], set()))
+        if edge[1] in graph.rev_edges:
+            graph.rev_edges[edge[1]].discard(edge[0])
+        graph.rev_edges.setdefault(edge[0], set())
+        graph.rev_edges.setdefault(edge[1], set())
 
     for n in path[1:-1]:
-        indeg = len([1 for e in graph.edge_counts if e[1] == n])
-        outdeg = len([1 for e in graph.edge_counts if e[0] == n])
-        if indeg == 0 and outdeg == 0:
+        if not graph.predecessors(n) and not graph.successors(n):
             graph.edges.pop(n, None)
+            graph.rev_edges.pop(n, None)
 
 
 def merge_bubbles(

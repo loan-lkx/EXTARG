@@ -22,18 +22,14 @@ def P(seq, ref="ref", pos=0):
 def test_walk_step_downstream():
     g = DeBruijnGraph(k=4)
     for e, c in [(("AAA", "AAB"), 5), (("AAA", "AAC"), 2)]:
-        g.edge_counts[e] = c
-        g.edges.setdefault(e[0], set()).add(e[1])
-        g.edges.setdefault(e[1], g.edges.get(e[1], set()))
+        g.add_edge(e[0], e[1], c)
     assert walk_step(g, "AAA", "downstream", set(), min_step_coverage=1) == "AAB"
 
 
 def test_walk_step_upstream():
     g = DeBruijnGraph(k=4)
     for e, c in [(("AAB", "ABC"), 5), (("AAC", "ABC"), 2)]:
-        g.edge_counts[e] = c
-        g.edges.setdefault(e[0], set()).add(e[1])
-        g.edges.setdefault(e[1], g.edges.get(e[1], set()))
+        g.add_edge(e[0], e[1], c)
     assert walk_step(g, "ABC", "upstream", set(), min_step_coverage=1) == "AAB"
 
 
@@ -46,29 +42,23 @@ def test_walk_step_no_successor():
 def test_walk_step_visited_node():
     g = DeBruijnGraph(k=4)
     for e, c in [(("AAA", "AAB"), 5)]:
-        g.edge_counts[e] = c
-        g.edges.setdefault(e[0], set()).add(e[1])
-        g.edges.setdefault(e[1], g.edges.get(e[1], set()))
+        g.add_edge(e[0], e[1], c)
     assert walk_step(g, "AAA", "downstream", {"AAB"}, min_step_coverage=1) is None
 
 
 def test_walk_step_tie_breaking():
     g = DeBruijnGraph(k=4)
     for e, c in [(("AAA", "AAC"), 2), (("AAA", "AAB"), 2)]:
-        g.edge_counts[e] = c
-        g.edges.setdefault(e[0], set()).add(e[1])
-        g.edges.setdefault(e[1], g.edges.get(e[1], set()))
+        g.add_edge(e[0], e[1], c)
     assert walk_step(g, "AAA", "downstream", set(), min_step_coverage=1) == "AAB"
 
 
 def test_walk_step_filter_low_coverage():
     g = DeBruijnGraph(k=4)
     for e, c in [(("AAA", "AAB"), 1), (("AAA", "AAC"), 1)]:
-        g.edge_counts[e] = c
-        g.edges.setdefault(e[0], set()).add(e[1])
-        g.edges.setdefault(e[1], g.edges.get(e[1], set()))
+        g.add_edge(e[0], e[1], c)
     assert walk_step(g, "AAA", "downstream", set(), min_step_coverage=2) is None
-    g.edge_counts[("AAA", "AAB")] = 3
+    g.add_edge("AAA", "AAB", 2)
     assert walk_step(g, "AAA", "downstream", set(), min_step_coverage=2) == "AAB"
 
 

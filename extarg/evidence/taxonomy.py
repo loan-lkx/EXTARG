@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import enum
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -13,6 +14,14 @@ from extarg.common.fastx import read_fastx
 from extarg.evidence import io_utils
 
 _TAXHIT_FIELDS = ("accession", "species", "replicon", "marker_support")
+_SAMPLE_PROFILE_FIELDS = (
+    "species",
+    "replicons",
+    "queries",
+    "mean_support",
+    "max_support",
+    "total_support",
+)
 
 
 class TaxRank(enum.Enum):
@@ -267,8 +276,13 @@ __all__ = [
     "load_tax_hits",
     "write_tax_hits",
     "TaxonCandidate",
+    "SampleTaxProfile",
     "load_taxonomy",
     "candidate_taxa",
+    "build_sample_tax_profile",
+    "write_sample_tax_profile",
+    "iter_sample_tax_profile",
+    "load_sample_tax_profile",
     "unique_region_markers",
     "search_taxonomy_markers",
 ]
@@ -363,6 +377,93 @@ def candidate_taxa(
             )
         )
     return candidates
+
+
+@dataclass(frozen=True)
+class SampleTaxProfile:
+    """样本级 16S 分类画像：按物种汇总标记命中，不承诺逐 locus 归属。"""
+
+    species: str
+    replicons: tuple[str, ...]
+    queries: int
+    mean_support: float
+    max_support: float
+    total_support: float
+
+    def as_row(self) -> dict[str, object]:
+        """转为可直接写入 TSV/JSON 的扁平记录。"""
+        return {
+            "species": self.species,
+            "replicons": ",".join(self.replicons),
+            "queries": self.queries,
+            "mean_support": round(self.mean_support, 6),
+            "max_support": round(self.max_support, 6),
+            "total_support": round(self.total_support, 6),
+        }
+
+
+def build_sample_tax_profile(
+    hits: Iterable[TaxonCandidate],
+) -> list[SampleTaxProfile]:
+    """按物种汇总样本级 16S 标记命中，按总支持度降序排列。
+
+    每个 query（read/contig）只贡献一次最佳标记命中；``queries`` 是命中该
+    物种的 query 数，``total_support`` 是这些命中的支持度之和。该画像描述
+    样本的标记组成，不等同于逐 locus 的宿主归属。
+    """
+    grouped: dict[str, list[TaxonCandidate]] = {}
+    for hit in hits:
+        species = _clean_tax_token(hit.species, "unspecified")
+        grouped.setdefault(species, []).append(hit)
+    profiles: list[SampleTaxProfile] = []
+    for species, group in grouped.items():
+        supports = [float(hit.marker_support) for hit in group]
+        total = sum(supports)
+        replicons = sorted(
+            {_clean_tax_token(hit.replicon, "unspecified") for hit in group}
+        )
+        profiles.append(
+            SampleTaxProfile(
+                species=species,
+                replicons=tuple(replicons),
+                queries=len(group),
+                mean_support=total / len(group),
+                max_support=max(supports),
+                total_support=total,
+            )
+        )
+    profiles.sort(key=lambda item: (-item.total_support, -item.queries, item.species))
+    return profiles
+
+
+def write_sample_tax_profile(
+    profiles: Iterable[SampleTaxProfile], path: str | Path
+) -> None:
+    """写出样本级 16S 分类画像 TSV。"""
+    io_utils.write_records(path, _SAMPLE_PROFILE_FIELDS, [p.as_row() for p in profiles])
+
+
+def iter_sample_tax_profile(path: str | Path):
+    """惰性读取样本级 16S 分类画像 TSV。"""
+    for row in io_utils.iter_records(path, _SAMPLE_PROFILE_FIELDS):
+        replicons = tuple(
+            part
+            for part in io_utils.parse_str(row["replicons"], "replicons").split(",")
+            if part
+        )
+        yield SampleTaxProfile(
+            species=io_utils.parse_str(row["species"], "species"),
+            replicons=replicons,
+            queries=io_utils.parse_int(row["queries"], "queries"),
+            mean_support=io_utils.parse_float(row["mean_support"], "mean_support"),
+            max_support=io_utils.parse_float(row["max_support"], "max_support"),
+            total_support=io_utils.parse_float(row["total_support"], "total_support"),
+        )
+
+
+def load_sample_tax_profile(path: str | Path) -> list[SampleTaxProfile]:
+    """读取样本级 16S 分类画像 TSV；文件不存在时返回空列表。"""
+    return list(iter_sample_tax_profile(path))
 
 
 def unique_region_markers(rows: list[AlignmentRow]) -> dict[str, float]:

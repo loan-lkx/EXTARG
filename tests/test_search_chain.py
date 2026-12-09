@@ -210,6 +210,85 @@ def test_search_step_respects_disabled_libraries(
     assert not (hits_dir / "domain_hits.tsv").exists()
 
 
+def test_search_step_writes_sample_tax_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """启用 --tax-profile 时写出独立于逐 locus 的样本级 16S 画像。"""
+    params = _params(tmp_path, tax_profile=True)
+    _write_contigs(params["run_dir"] / "contigs.fasta")
+    profile_query = tmp_path / "reads.fasta"
+    profile_query.write_text(">r1\nACGT\n>r2\nACGT\n", encoding="utf-8")
+    params["tax_profile_query"] = profile_query
+    _patch_searches(monkeypatch, _rows_by_name())
+
+    def fake_search(query: object, database: object = None, **kwargs: object):
+        if Path(query) == profile_query:
+            return [
+                TaxonCandidate("r1", "Escherichia coli", "chromosome", 0.9),
+                TaxonCandidate("r2", "Escherichia coli", "plasmid", 0.5),
+            ]
+        return [TaxonCandidate("c1", "Acidithiobacillus sp.", "chromosome", 0.8)]
+
+    monkeypatch.setattr(taxonomy, "search_taxonomy_markers", fake_search)
+    assert pipeline.dispatch_step("search", params) == "executed"
+
+    hits_dir = params["run_dir"] / "hits"
+    assert taxonomy.load_tax_hits(hits_dir / "tax_hits.tsv")[0].species == (
+        "Acidithiobacillus sp."
+    )
+    profile = taxonomy.load_sample_tax_profile(hits_dir / "tax_profile.tsv")
+    assert [item.species for item in profile] == ["Escherichia coli"]
+    assert profile[0].queries == 2
+    assert profile[0].replicons == ("chromosome", "plasmid")
+    assert profile[0].total_support == pytest.approx(1.4)
+
+
+def test_search_step_materializes_fastq_tax_profile_query(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FASTQ 查询会先转成纯 FASTA，并按上限截断。"""
+    params = _params(
+        tmp_path,
+        tax_profile=True,
+        tax_profile_max_queries=1,
+        arg=False,
+        mge=False,
+        mrg=False,
+        domain=False,
+    )
+    _write_contigs(params["run_dir"] / "contigs.fasta")
+    fastq = tmp_path / "reads.fastq"
+    fastq.write_text("@r1\nACGT\n+\nIIII\n@r2\nTTTT\n+\nIIII\n", encoding="utf-8")
+    params["tax_profile_query"] = fastq
+    captured: dict[str, object] = {}
+
+    def fake_search(query: object, database: object = None, **kwargs: object):
+        captured["query"] = Path(query)
+        captured["text"] = Path(query).read_text(encoding="utf-8")
+        return []
+
+    monkeypatch.setattr(taxonomy, "search_taxonomy_markers", fake_search)
+    assert pipeline.dispatch_step("search", params) == "executed"
+    assert captured["query"] == params["run_dir"] / "tax_profile_queries.fasta"
+    assert captured["text"] == ">r1\nACGT\n"
+
+
+def test_search_step_tax_profile_requires_query(tmp_path: Path) -> None:
+    """启用 --tax-profile 却没有任何查询来源时应报错。"""
+    params = _params(
+        tmp_path,
+        tax_profile=True,
+        arg=False,
+        mge=False,
+        mrg=False,
+        domain=False,
+    )
+    _write_contigs(params["run_dir"] / "contigs.fasta")
+    with pytest.raises(pipeline.PipelineStepError) as exc_info:
+        pipeline.dispatch_step("search", params)
+    assert exc_info.value.step == "search"
+
+
 def test_search_step_missing_contigs_raises(tmp_path: Path) -> None:
     """缺少 contigs.fasta 时应抛出可识别的调度异常。"""
     with pytest.raises(pipeline.PipelineStepError) as exc_info:

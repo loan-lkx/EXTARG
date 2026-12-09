@@ -100,6 +100,22 @@ def render_evidence_summary(summary: Mapping[str, Any] | None) -> str:
                 [_as_dict(profile) for profile in profiles],
             )
         )
+    tax_profile = summary.get("sample_tax_profile") or []
+    if tax_profile:
+        parts.append("<h3>样本级 16S 分类画像（非逐 locus 归属）</h3>")
+        parts.append(
+            _table(
+                (
+                    "species",
+                    "replicons",
+                    "queries",
+                    "mean_support",
+                    "max_support",
+                    "total_support",
+                ),
+                [_as_dict(profile) for profile in tax_profile],
+            )
+        )
     return "".join(parts) if parts else "<p>证据画像摘要：NA</p>"
 
 

@@ -134,6 +134,8 @@ extarg run S1 \
 
 局部组装前可选启用受控邻域招募：`--neighbor-radius N` 从 `queries.fasta` 的种子读段出发，按末端 k-mer 逐跳从 `--r1` / `--r2` / `--input-fasta` 的原始 reads 中招募邻近序列，合并写出 `<run_dir>/neighborhood_reads.fasta` 作为组装输入。`--neighbor-k`、`--neighbor-flank`、`--neighbor-min-support`、`--max-neighbor-reads` 分别控制边界 k-mer 长度、首尾窗口、最小共享 k-mer 数与输出读段上限；`N=0`（默认）关闭该功能，直接使用 `queries.fasta`。为便于组装接续，反向互补命中的读段会按边界方向输出。每一跳都要完整扫描一遍 reads，半径越大越慢，建议先用小半径并配合 `--max-neighbor-reads`。
 
+分类证据分两条通道：逐 locus 的 `hits/tax_hits.tsv` 只来自 `contigs.fasta` 的 16S/ARG 共定位，短读数据上可能为空；启用 `--tax-profile` 后，另对 `--tax-profile-query`（FASTA/FASTQ(.gz)，缺省回退 `--input-fasta` / `--r1`）做样本级 16S 检索，按物种汇总写出 `hits/tax_profile.tsv`，并作为独立字段进入 `report/result.json` 与 HTML 的“样本级 16S 分类画像（非逐 locus 归属）”。`--tax-profile-max-queries` 可截断查询量；FASTQ 会先物化为 `<run_dir>/tax_profile_queries.fasta`。样本级画像描述群落标记组成，不能替代逐 locus 宿主归属；后者需要长读或完整组装上的 16S/ARG 共定位。
+
 
 
 ### 3. 分步执行（调试与消融）
@@ -182,10 +184,12 @@ tax 证据以完整七级分类为主，分类高阶域仅作为层级名称，�
 | `contigs.fasta` | 局部种子邻域组装 contig；仅围绕召回 ARG seed 双向延伸，不是全样本组装 |
 | `assembly_report.json` | 局部组装质检：contig 数、总长、N50、长度/覆盖度/不完整标记、seed 成功失败数 |
 | `search_queries.fasta` | 原始 reads 与 `contigs.fasta` 的只读合并查询，供 search 并行消费 |
+| `tax_profile_queries.fasta` | 样本级 16S 查询物化 FASTA（FASTQ 输入时生成，可按 `--tax-profile-max-queries` 截断） |
 | `hits/arg_hits.tsv` | ARG 比对命中；仅产出 hit 表，不做家族/等位判定 |
 | `hits/mge_hits.tsv` | MGE 命中 |
 | `hits/mrg_hits.tsv` | 辅助耐药基因命中 |
-| `hits/tax_hits.tsv` | 宿主物种分类证据 |
+| `hits/tax_hits.tsv` | 逐 locus 宿主物种分类证据（来自 contigs 共定位） |
+| `hits/tax_profile.tsv` | 样本级 16S 分类画像（启用 `--tax-profile` 时）；字段 `species`/`replicons`/`queries`/`mean_support`/`max_support`/`total_support` |
 | `hits/domain_hits.tsv` | 蛋白保守结构域命中 |
 | `evidence/synteny_profile.tsv` | 四类辅助证据融合画像表 |
 | `score/features.json` | 每个 ARG 候选位点的五类原始 hits、evidence 画像、旧距离型 `SyntenyFeature`、归一化特征与 `feature_vector` |
@@ -195,7 +199,7 @@ tax 证据以完整七级分类为主，分类高阶域仅作为层级名称，�
 | `report/neighborhood.svg` | 基于 hits 与 evidence 画像绘制的邻域基因图，可被 XML 解析 |
 | `report/report.html` | 自包含离线 HTML，内嵌 CSS 与邻域图，展示归属、置信与证据摘要 |
 
-局部组装默认在 `mine` 后、`search` 前执行：先用 `probe.tsv` 与 `recruit.tsv` 定位召回 seed，再做 de Bruijn 建图、低覆盖 tip 修剪、bubble 合并/歧义保留、双向 seed 延伸和邻域截断；遇到分支、多路径、低覆盖或邻域半径上限时输出部分 contig 并在 `assembly_report.json` 标记 `incomplete`。一键流程可用 `--no-assemble` 跳过，仍以 `queries.fasta` 送检；也可单独运行 `extarg assemble --run-dir <run_dir>`。k-mer、最低覆盖度和邻域大小分别由 `--kmer-size`、`--min-coverage`、`--neighborhood-size` 配置，默认取首个 `k-long`、1 和 5000。启用 `--neighbor-radius` 时，会先以种子读段为中心逐跳招募邻近 reads（写出 `neighborhood_reads.fasta`），再只在该子集上建图，从而在不建全样本图的前提下把邻域放大到可能覆盖 16S 等侧翼标记；这也意味着 tax 证据的命中仍取决于 16S 能否与 ARG 邻域连通。当前实现只产出 contig 序列与质检信息，不写出 `graph.gfa`，也不改写上游 hit、evidence 画像或归属结果。
+局部组装默认在 `mine` 后、`search` 前执行：先用 `probe.tsv` 与 `recruit.tsv` 定位召回 seed，再做 de Bruijn 建图、低覆盖 tip 修剪、bubble 合并/歧义保留、双向 seed 延伸和邻域截断；遇到分支、多路径、低覆盖或邻域半径上限时输出部分 contig 并在 `assembly_report.json` 标记 `incomplete`。一键流程可用 `--no-assemble` 跳过，仍以 `queries.fasta` 送检；也可单独运行 `extarg assemble --run-dir <run_dir>`。k-mer、最低覆盖度和邻域大小分别由 `--kmer-size`、`--min-coverage`、`--neighborhood-size` 配置，默认取首个 `k-long`、1 和 5000。图实现维护反向邻接索引，`predecessors` 为 O(1)，避免在 bubble/trim/延伸阶段对全边表反复扫描。启用 `--neighbor-radius` 时，会先以种子读段为中心逐跳招募邻近 reads（写出 `neighborhood_reads.fasta`），再只在该子集上建图，从而在不建全样本图的前提下把邻域放大到可能覆盖 16S 等侧翼标记；这也意味着 tax 证据的命中仍取决于 16S 能否与 ARG 邻域连通。当前实现只产出 contig 序列与质检信息，不写出 `graph.gfa`，也不改写上游 hit、evidence 画像或归属结果。
 
 `attribution_result.tsv` 固定字段：
 `contig_id`、`arg_family`、`arg_allele`、`evalue`、`identity`、`coverage`、`tax_assignment`、`tax_confidence`、`mge_linked`、`mrg_cooccur`、`synteny_score`、`final_confidence`、`locus_span`、`mobility_level`、`mobility_evidence`、`replicon_type`、`replicon_confidence`。`arg_family` / `arg_allele` 由 `evidence.arg.call_arg_family` 基于 ARG 比对行与参考面板元数据判定，不再固定写 `NA`；可通过 `score --arg-panel` 或一键流程同名参数提供 FASTA/TSV 面板，缺省时回退 hit subject 元数据。家族阈值默认为 identity ≥ 0.60、coverage ≥ 0.50，等位阈值默认为 identity ≥ 0.80、coverage ≥ 0.60，家族/等位得分差 ≤ 0.05 视为歧义；无命中、低 identity、跨家族歧义写 `NA`，面板缺等位元数据时只报家族。其它缺失证据统一写 `NA`，布尔值写 `true`/`false`，所有浮点置信度钳位在 `[0, 1]`；`report/result.json` 的 `score_fields` 直接复制这些结论，不重新判定。

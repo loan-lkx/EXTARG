@@ -969,6 +969,29 @@ def _build_search_queries(run_dir: Path, original: Any, assembled: Any) -> Path:
     return combined
 
 
+def _materialize_tax_query(
+    query: Any, run_dir: Path, max_queries: int | None
+) -> Path:
+    """把 FASTQ/FASTA 查询统一为 blastn 可用的纯 FASTA，可按上限截断。"""
+    from extarg.common.fastx import read_fastx
+
+    source = _as_path(query)
+    if not source.is_file():
+        raise PipelineStepError("search", f"tax 样本级查询不存在：{source}")
+    if source.suffix.lower() in (".fa", ".fasta", ".fna"):
+        return source
+    output = run_dir / "tax_profile_queries.fasta"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    written = 0
+    with output.open("w", encoding="utf-8", newline="\n") as handle:
+        for record in read_fastx(str(source), min_len=1, max_n_ratio=1.0, trim_q=0):
+            handle.write(f">{record.id}\n{record.seq}\n")
+            written += 1
+            if max_queries is not None and written >= max_queries:
+                break
+    return output
+
+
 def _run_search(params: dict[str, Any]) -> None:
     """search 步：调用五类检索封装并写出 hits TSV。"""
     from extarg.evidence import arg, domain, mge, mrg, taxonomy
@@ -1014,7 +1037,13 @@ def _run_search(params: dict[str, Any]) -> None:
         tv = params.get("taxonomy", True)
         tax_enabled = tv if isinstance(tv, bool) else True
     if tax_enabled:
-        taxonomy_map = params.get("taxonomy_map") or params.get("taxonomy_tsv")
+        taxonomy_map = (
+            params.get("taxonomy_map")
+            or params.get("taxonomy_tsv")
+            or params.get("taxonomy")
+        )
+        if not isinstance(taxonomy_map, (str, Path)):
+            taxonomy_map = None
         tax_hits = taxonomy.search_taxonomy_markers(
             contigs_path,
             db_dir / "taxonomy",
@@ -1022,6 +1051,34 @@ def _run_search(params: dict[str, Any]) -> None:
             **common,
         )
         taxonomy.write_tax_hits(tax_hits, hits_dir / "tax_hits.tsv")
+
+        if params.get("tax_profile", False):
+            profile_query = (
+                params.get("tax_profile_query")
+                or params.get("input_fasta")
+                or params.get("r1")
+            )
+            if profile_query is None:
+                raise PipelineStepError(
+                    "search",
+                    "启用 --tax-profile 需提供 --tax-profile-query 或 --input-fasta/--r1",
+                )
+            max_queries = params.get("tax_profile_max_queries")
+            materialized = _materialize_tax_query(
+                profile_query,
+                run_dir,
+                int(max_queries) if max_queries else None,
+            )
+            profile_hits = taxonomy.search_taxonomy_markers(
+                materialized,
+                db_dir / "taxonomy",
+                taxonomy=str(taxonomy_map) if taxonomy_map else None,
+                **common,
+            )
+            taxonomy.write_sample_tax_profile(
+                taxonomy.build_sample_tax_profile(profile_hits),
+                hits_dir / "tax_profile.tsv",
+            )
     if params.get("domain", True):
         domain_mode = str(params.get("domain_mode", "hmm"))
         if domain_mode == "hmm":

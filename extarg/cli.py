@@ -92,6 +92,9 @@ def _add_pipeline_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--mge", action=argparse.BooleanOptionalAction, default=True, help="是否执行 MGE 检索")
     parser.add_argument("--mrg", action=argparse.BooleanOptionalAction, default=True, help="是否执行 MRG 检索")
     parser.add_argument("--tax", action=argparse.BooleanOptionalAction, default=True, help="是否执行分类证据检索")
+    parser.add_argument("--tax-profile", action=argparse.BooleanOptionalAction, default=False, help="是否生成样本级 16S 分类画像（独立于逐 locus 共定位）")
+    parser.add_argument("--tax-profile-query", type=Path, default=None, help="样本级 16S 查询 FASTA/FASTQ(.gz)；默认回退 --input-fasta/--r1")
+    parser.add_argument("--tax-profile-max-queries", type=_positive_int, default=None, help="样本级 16S 查询截断上限，默认不限")
     parser.add_argument("--domain", action=argparse.BooleanOptionalAction, default=True, help="是否执行保守结构域检索")
     _add_runtime_args(parser)
     parser.add_argument("--resume", action="store_true", help="依据状态日志跳过已完成步骤")
@@ -276,6 +279,9 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("--mge", action=argparse.BooleanOptionalAction, default=True, help="启用或跳过 MGE 检索")
     search.add_argument("--mrg", action=argparse.BooleanOptionalAction, default=True, help="启用或跳过 MRG 检索")
     search.add_argument("--taxonomy", action=argparse.BooleanOptionalAction, default=True, help="启用或跳过宿主分类标记检索")
+    search.add_argument("--tax-profile", action=argparse.BooleanOptionalAction, default=False, help="是否生成样本级 16S 分类画像（独立于逐 locus 共定位）")
+    search.add_argument("--tax-profile-query", type=Path, default=None, help="样本级 16S 查询 FASTA/FASTQ(.gz)；默认回退 --input-fasta/--r1")
+    search.add_argument("--tax-profile-max-queries", type=_positive_int, default=None, help="样本级 16S 查询截断上限，默认不限")
     search.add_argument("--domain", action=argparse.BooleanOptionalAction, default=True, help="启用或跳过蛋白保守结构域检索")
     _add_runtime_args(search)
     search.set_defaults(handler=_handle_search)
@@ -381,6 +387,7 @@ def _handle_run(args: argparse.Namespace) -> None:
         (args.ref_fna, "旧 ARG 参考 FASTA"),
         (args.tax_marker_fasta, "分类标记序列库 FASTA"),
         (args.taxonomy, "分类映射 TSV"),
+        (args.tax_profile_query, "样本级 16S 查询"),
         (args.domain_marker_fasta, "保守结构域 marker FASTA"),
         (args.domain_hmm, "Pfam-A HMM 文件"),
         (args.mge_panel, "MGE 面板 FASTA"),
@@ -444,6 +451,7 @@ def _handle_search(args: argparse.Namespace) -> None:
     """校验 search 参数并分发步骤。"""
     _check_file(args.contigs, "contigs.fasta")
     _check_file(args.taxonomy_map, "分类学映射")
+    _check_file(args.tax_profile_query, "样本级 16S 查询")
     _check_file(args.blastn, "blastn 可执行文件")
     _check_file(args.blastx, "blastx 可执行文件")
     _check_file(args.hmmscan, "hmmscan 可执行文件")

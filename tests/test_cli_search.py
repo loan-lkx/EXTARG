@@ -311,6 +311,8 @@ def test_search_cli_honours_no_domain_switch(
                 "--arg",
                 "--no-domain",
                 "--taxonomy-map",
+                "--tax-profile",
+                "--tax-profile-query",
                 "--blastn",
                 "--hmmscan",
                 "--domain-mode",

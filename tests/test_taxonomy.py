@@ -1,13 +1,19 @@
 import copy
 
+import pytest
+
 from extarg.assemble.contigs import LocalContig
 from extarg.evidence.taxonomy import (
     TaxAssignment,
+    TaxonCandidate,
     TaxProfile,
     TaxRank,
+    build_sample_tax_profile,
     build_tax_profiles,
     filter_reliable_assignments,
+    load_sample_tax_profile,
     pick_best_species,
+    write_sample_tax_profile,
 )
 
 
@@ -171,3 +177,58 @@ def test_build_tax_profiles_empty_assignments():
     assert profile.best_genus is None
     assert profile.domain is None
     assert profile.is_classified is False
+
+
+def make_candidate(accession, species, replicon="chromosome", support=1.0):
+    return TaxonCandidate(
+        accession=accession,
+        species=species,
+        replicon=replicon,
+        marker_support=support,
+    )
+
+
+def test_build_sample_tax_profile_aggregates_by_species():
+    hits = [
+        make_candidate("r1", "Escherichia coli", support=0.9),
+        make_candidate("r2", "Escherichia coli", replicon="plasmid", support=0.5),
+        make_candidate("r3", "Bacillus subtilis", support=1.0),
+    ]
+    profiles = build_sample_tax_profile(hits)
+
+    assert [profile.species for profile in profiles] == [
+        "Escherichia coli",
+        "Bacillus subtilis",
+    ]
+    ecoli = profiles[0]
+    assert ecoli.queries == 2
+    assert ecoli.replicons == ("chromosome", "plasmid")
+    assert ecoli.total_support == pytest.approx(1.4)
+    assert ecoli.mean_support == pytest.approx(0.7)
+    assert ecoli.max_support == pytest.approx(0.9)
+    bacillus = profiles[1]
+    assert bacillus.queries == 1
+    assert bacillus.total_support == pytest.approx(1.0)
+
+
+def test_build_sample_tax_profile_empty(tmp_path):
+    assert build_sample_tax_profile([]) == []
+    missing = tmp_path / "missing.tsv"
+    assert load_sample_tax_profile(missing) == []
+
+
+def test_sample_tax_profile_roundtrip(tmp_path):
+    hits = [
+        make_candidate("r1", "Escherichia coli", support=0.9),
+        make_candidate("r2", "Escherichia coli", replicon="plasmid", support=0.5),
+    ]
+    path = tmp_path / "tax_profile.tsv"
+    write_sample_tax_profile(build_sample_tax_profile(hits), path)
+
+    loaded = load_sample_tax_profile(path)
+    assert [profile.species for profile in loaded] == ["Escherichia coli"]
+    assert loaded[0].queries == 2
+    assert loaded[0].replicons == ("chromosome", "plasmid")
+    assert loaded[0].total_support == pytest.approx(1.4)
+    assert loaded[0].mean_support == pytest.approx(0.7)
+    assert loaded[0].max_support == pytest.approx(0.9)

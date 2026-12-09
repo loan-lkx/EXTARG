@@ -54,6 +54,38 @@ def test_debruijn_graph_successors_predecessors():
     assert g.predecessors("CGT") == {"ACG"}
     assert g.predecessors("GTA") == {"CGT"}
     assert g.predecessors("ACG") == set()
+    assert g.rev_edges["CGT"] == {"ACG"}
+    assert g.rev_edges["GTA"] == {"CGT"}
+    assert g.rev_edges["ACG"] == set()
+
+
+def test_predecessors_does_not_scan_edge_counts():
+    class _NoIterDict(dict):
+        def __iter__(self):
+            raise AssertionError("predecessors must not scan every edge")
+
+        def items(self):
+            raise AssertionError("predecessors must not scan every edge")
+
+    g = DeBruijnGraph(k=4)
+    g.add_sequence("ACGTA")
+    g.edge_counts = _NoIterDict(g.edge_counts)
+    assert g.predecessors("GTA") == {"CGT"}
+
+
+def test_merge_bubbles_updates_reverse_index():
+    g = DeBruijnGraph(k=4)
+    for e, c in [
+        (("AAA", "AAB"), 5),
+        (("AAB", "ABC"), 5),
+        (("AAA", "AAC"), 1),
+        (("AAC", "ABC"), 1),
+    ]:
+        g.add_edge(e[0], e[1], c)
+    merged = merge_bubbles(g, max_bubble_length=10)
+    assert merged.predecessors("ABC") == {"AAB"}
+    assert merged.predecessors("AAB") == {"AAA"}
+    assert merged.predecessors("AAA") == set()
 
 
 def test_debruijn_graph_num_edges():
@@ -113,9 +145,7 @@ def test_merge_bubbles_detect_and_merge():
     g2 = DeBruijnGraph(k=4)
     # edges: S->X, X->E and S->Y, Y->E
     for e, c in [(("AAA", "AAB"), 5), (("AAB", "ABC"), 5), (("AAA", "AAC"), 1), (("AAC", "ABC"), 1)]:
-        g2.edge_counts[e] = c
-        g2.edges.setdefault(e[0], set()).add(e[1])
-        g2.edges.setdefault(e[1], g2.edges.get(e[1], set()))
+        g2.add_edge(e[0], e[1], c)
     merged = merge_bubbles(g2, max_bubble_length=10)
     # high-coverage path retained
     assert ("AAA", "AAB") in merged.edge_counts
@@ -157,9 +187,7 @@ def test_trim_tips_removes_low_coverage_terminal_tip():
         (("AAB", "ABC"), 5),
         (("AAB", "ABD"), 1),
     ]:
-        graph.edge_counts[edge] = count
-        graph.edges.setdefault(edge[0], set()).add(edge[1])
-        graph.edges.setdefault(edge[1], set())
+        graph.add_edge(edge[0], edge[1], count)
     trimmed = trim_tips(graph, min_coverage=2, max_tip_length=2)
     assert ("AAB", "ABD") not in trimmed.edge_counts
     assert ("AAA", "AAB") in trimmed.edge_counts
@@ -175,9 +203,7 @@ def test_resolve_bubbles_merges_high_coverage_branch():
         (("AAA", "AAC"), 1),
         (("AAC", "ABC"), 1),
     ]:
-        graph.edge_counts[edge] = count
-        graph.edges.setdefault(edge[0], set()).add(edge[1])
-        graph.edges.setdefault(edge[1], set())
+        graph.add_edge(edge[0], edge[1], count)
     resolution = resolve_bubbles(graph, max_bubble_length=10)
     assert resolution.ambiguous is False
     assert ("AAA", "AAB") in resolution.graph.edge_counts
@@ -195,9 +221,7 @@ def test_resolve_bubbles_flags_unresolved_branch():
         (("AAC", "ABC"), 1),
         (("AXA", "ABC"), 1),
     ]:
-        graph.edge_counts[edge] = count
-        graph.edges.setdefault(edge[0], set()).add(edge[1])
-        graph.edges.setdefault(edge[1], set())
+        graph.add_edge(edge[0], edge[1], count)
     resolution = resolve_bubbles(graph, max_bubble_length=10)
     assert resolution.ambiguous is True
     assert ("AAA", "AAC") in resolution.graph.edge_counts

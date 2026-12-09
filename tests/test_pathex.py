@@ -30,9 +30,7 @@ def branching_graph():
         (("AAA", "AAC"), 1),
         (("AAC", "ABC"), 1),
     ]:
-        g.edge_counts[e] = c
-        g.edges.setdefault(e[0], set()).add(e[1])
-        g.edges.setdefault(e[1], g.edges.get(e[1], set()))
+        g.add_edge(e[0], e[1], c)
     return g
 
 
@@ -80,9 +78,7 @@ def test_enumerate_paths_max_paths():
     branches = [("AAB", 3), ("AAC", 2), ("AAD", 1)]
     for mid, cov in branches:
         for e in [(("AAA", mid), cov), ((mid, "ABC"), cov)]:
-            g.edge_counts[e[0]] = e[1]
-            g.edges.setdefault(e[0][0], set()).add(e[0][1])
-            g.edges.setdefault(e[0][1], g.edges.get(e[0][1], set()))
+            g.add_edge(e[0][0], e[0][1], e[1])
     paths = enumerate_paths(g, "AAA", "ABC", max_paths=2)
     assert len(paths) == 2
     # highest coverage first among returned
@@ -99,9 +95,7 @@ def test_enumerate_paths_cycle_protection():
         (("ABA", "AAA"), 1),  # cycle
         (("AAB", "ABC"), 1),
     ]:
-        g.edge_counts[e] = c
-        g.edges.setdefault(e[0], set()).add(e[1])
-        g.edges.setdefault(e[1], g.edges.get(e[1], set()))
+        g.add_edge(e[0], e[1], c)
     paths = enumerate_paths(g, "AAA", "ABC")
     assert len(paths) == 1
     assert paths[0].nodes[-1] == "ABC"
