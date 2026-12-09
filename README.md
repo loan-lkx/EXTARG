@@ -134,7 +134,7 @@ extarg run S1 \
 
 局部组装前可选启用受控邻域招募：`--neighbor-radius N` 从 `queries.fasta` 的种子读段出发，按末端 k-mer 逐跳从 `--r1` / `--r2` / `--input-fasta` 的原始 reads 中招募邻近序列，合并写出 `<run_dir>/neighborhood_reads.fasta` 作为组装输入。`--neighbor-k`、`--neighbor-flank`、`--neighbor-min-support`、`--max-neighbor-reads` 分别控制边界 k-mer 长度、首尾窗口、最小共享 k-mer 数与输出读段上限；`N=0`（默认）关闭该功能，直接使用 `queries.fasta`。为便于组装接续，反向互补命中的读段会按边界方向输出。每一跳都要完整扫描一遍 reads，半径越大越慢，建议先用小半径并配合 `--max-neighbor-reads`。
 
-分类证据分两条通道：逐 locus 的 `hits/tax_hits.tsv` 只来自 `contigs.fasta` 的 16S/ARG 共定位，短读数据上可能为空；启用 `--tax-profile` 后，另对 `--tax-profile-query`（FASTA/FASTQ(.gz)，缺省回退 `--input-fasta` / `--r1`）做样本级 16S 检索，按物种汇总写出 `hits/tax_profile.tsv`，并作为独立字段进入 `report/result.json` 与 HTML 的“样本级 16S 分类画像（非逐 locus 归属）”。`--tax-profile-max-queries` 可截断查询量；FASTQ 会先物化为 `<run_dir>/tax_profile_queries.fasta`。样本级画像描述群落标记组成，不能替代逐 locus 宿主归属；后者需要长读或完整组装上的 16S/ARG 共定位。
+分类证据分两条通道：逐 locus 的 `hits/tax_hits.tsv` 只来自 `contigs.fasta` 的 16S/ARG 共定位，短读数据上可能为空；启用 `--tax-profile` 后，另对 `--tax-profile-query`（FASTA/FASTQ(.gz)，缺省回退 `--input-fasta` / `--r1`）做样本级 16S 检索，按物种汇总写出 `hits/tax_profile.tsv`，并作为独立字段进入 `report/result.json` 与 HTML 的“样本级 16S 分类画像（非逐 locus 归属）”。`--tax-profile-max-queries` 可截断查询量；FASTQ 会先物化为 `<run_dir>/tax_profile_queries.fasta`。样本级支持度对整基因组查询会把覆盖度分母截断到 2000 bp 量级，避免长基因组把 16S 支持度压到接近 0。样本级画像描述群落标记组成，不能替代逐 locus 宿主归属；后者需要长读或完整组装上的 16S/ARG 共定位。
 
 
 

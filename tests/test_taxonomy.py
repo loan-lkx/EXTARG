@@ -3,6 +3,7 @@ import copy
 import pytest
 
 from extarg.assemble.contigs import LocalContig
+from extarg.common.blast import AlignmentRow
 from extarg.evidence.taxonomy import (
     TaxAssignment,
     TaxonCandidate,
@@ -10,6 +11,7 @@ from extarg.evidence.taxonomy import (
     TaxRank,
     build_sample_tax_profile,
     build_tax_profiles,
+    candidate_taxa,
     filter_reliable_assignments,
     load_sample_tax_profile,
     pick_best_species,
@@ -209,6 +211,35 @@ def test_build_sample_tax_profile_aggregates_by_species():
     bacillus = profiles[1]
     assert bacillus.queries == 1
     assert bacillus.total_support == pytest.approx(1.0)
+
+
+def make_alignment_row(query_id, subject_id="16S|Escherichia coli|chromosome"):
+    return AlignmentRow(
+        query_id=query_id,
+        subject_id=subject_id,
+        identity=99.0,
+        alignment_length=1500,
+        query_start=1,
+        query_end=1500,
+        subject_start=1,
+        subject_end=1500,
+        evalue=1e-50,
+        bitscore=1000.0,
+    )
+
+
+def test_candidate_taxa_support_cap_for_genome_queries():
+    rows = [make_alignment_row("genome1")]
+    query_lengths = {"genome1": 5_000_000}
+
+    uncapped = candidate_taxa(rows, {}, query_lengths=query_lengths)
+    capped = candidate_taxa(
+        rows, {}, query_lengths=query_lengths, support_length_cap=2000
+    )
+
+    assert uncapped[0].species == "Escherichia coli"
+    assert uncapped[0].marker_support == pytest.approx(0.99 * 1500 / 5_000_000)
+    assert capped[0].marker_support == pytest.approx(0.99 * 1500 / 2000)
 
 
 def test_build_sample_tax_profile_empty(tmp_path):

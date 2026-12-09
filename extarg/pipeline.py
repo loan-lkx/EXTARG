@@ -698,6 +698,7 @@ def _recruited_probe_ids(path: Path) -> Optional[set[str]]:
 
 
 _NEIGHBOR_SOURCE_KEYS = ("r1", "r2", "input_fasta")
+_TAX_PROFILE_SUPPORT_LENGTH = 2000
 
 
 def _neighbor_read_sources(params: dict[str, Any], exclude: Path) -> list[Path]:
@@ -1073,6 +1074,7 @@ def _run_search(params: dict[str, Any]) -> None:
                 materialized,
                 db_dir / "taxonomy",
                 taxonomy=str(taxonomy_map) if taxonomy_map else None,
+                support_length_cap=_TAX_PROFILE_SUPPORT_LENGTH,
                 **common,
             )
             taxonomy.write_sample_tax_profile(

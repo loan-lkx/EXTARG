@@ -231,6 +231,7 @@ def search_taxonomy_markers(
     journal_path: str | Path | None = None,
     step: str = "search",
     blastn: str | Path | None = None,
+    support_length_cap: int | None = None,
 ) -> List[TaxonCandidate]:
     """调用 blastn 检索分类标记库并产出宿主物种分类证据。
 
@@ -242,7 +243,10 @@ def search_taxonomy_markers(
         if not isinstance(database, list):
             raise TypeError("LocalContig 调用需同时提供 list[AlignmentRow]")
         return candidate_taxa(
-            database, mapping, query_lengths={query.contig_id: max(1, len(query.seq))}
+            database,
+            mapping,
+            query_lengths={query.contig_id: max(1, len(query.seq))},
+            support_length_cap=support_length_cap,
         )
     if database is None or isinstance(database, list):
         raise TypeError("路径调用需提供数据库路径")
@@ -262,7 +266,9 @@ def search_taxonomy_markers(
         journal_path=str(journal_path) if journal_path is not None else None,
         step=step,
     )
-    return candidate_taxa(rows, mapping, query_lengths=lengths)
+    return candidate_taxa(
+        rows, mapping, query_lengths=lengths, support_length_cap=support_length_cap
+    )
 
 
 __all__ = [
@@ -331,13 +337,20 @@ def load_taxonomy(path: str | Path) -> dict[str, str]:
 def _tax_marker_support(
     row: AlignmentRow,
     query_lengths: dict[str, int] | None,
+    length_cap: int | None = None,
 ) -> float:
-    """按一致性与查询覆盖度计算单条分类标记支持度。"""
+    """按一致性与查询覆盖度计算单条分类标记支持度。
+
+    ``length_cap`` 用于样本级整基因组查询：16S 只占基因组极小片段，直接用整条
+    查询长度会让支持度趋近 0，因此把分母截断到标记长度量级。
+    """
     identity = row.identity / 100.0 if row.identity > 1.0 else row.identity
     aligned = max(1, abs(row.query_end - row.query_start) + 1)
     query_length = (
         max(1, query_lengths.get(row.query_id, aligned)) if query_lengths else aligned
     )
+    if length_cap is not None:
+        query_length = min(query_length, max(1, length_cap))
     coverage = min(1.0, aligned / query_length)
     return min(1.0, max(0.0, float(identity) * coverage))
 
@@ -347,6 +360,7 @@ def candidate_taxa(
     taxonomy: dict[str, str],
     *,
     query_lengths: dict[str, int] | None = None,
+    support_length_cap: int | None = None,
 ) -> list[TaxonCandidate]:
     """由比对行生成候选宿主；``accession`` 字段保存 query/contig 标识。"""
     grouped: dict[str, list[AlignmentRow]] = {}
@@ -360,7 +374,7 @@ def candidate_taxa(
         best = max(
             group,
             key=lambda row: (
-                _tax_marker_support(row, query_lengths),
+                _tax_marker_support(row, query_lengths, support_length_cap),
                 row.bitscore,
                 -row.evalue,
                 row.subject_id,
@@ -373,7 +387,9 @@ def candidate_taxa(
                 accession=accession,
                 species=species,
                 replicon=subject_replicon,
-                marker_support=_tax_marker_support(best, query_lengths),
+                marker_support=_tax_marker_support(
+                    best, query_lengths, support_length_cap
+                ),
             )
         )
     return candidates
