@@ -189,3 +189,51 @@ def test_search_domain_hmm_deduplicates_same_interval(
     hits = domain.search_domain_hmm(contigs_path, tmp_path / "domain", min_orf_aa=3)
     assert len(hits) == 1
     assert hits[0].evalue == pytest.approx(1e-10)
+
+def test_search_domain_hmm_dedups_same_protein_and_backmaps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    contigs_path = tmp_path / "contigs.fasta"
+    seq = "TAAATGAAATTTTAA"
+    contigs_path.write_text(f">c1\n{seq}\n>c2\n{seq}\n", encoding="utf-8")
+    seen = {}
+
+    def fake_hmmscan(runner, hmm, sequences, output, **kwargs):
+        text = Path(sequences).read_text(encoding="utf-8")
+        seen["records"] = [line[1:] for line in text.splitlines() if line.startswith(">")]
+        return [_hit(r) for r in seen["records"]]
+
+    monkeypatch.setattr(domain, "run_hmmscan", fake_hmmscan)
+    hits = domain.search_domain_hmm(contigs_path, tmp_path / "domain", min_orf_aa=3, chunk_dir=tmp_path / "chunks")
+
+    from extarg.assemble.contigs import LocalContig
+
+    one = list(domain.iter_orfs([LocalContig("c1", seq, 0, len(seq), "", "", 0)], min_orf_aa=3))
+    assert len(seen["records"]) == len(one)
+    coords = {(h.contig_id, h.start, h.end) for h in hits}
+    assert ("c1", 4, 12) in coords
+    assert ("c2", 4, 12) in coords
+
+
+def test_search_domain_hmm_chunk_resume_skips_done(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    contigs_path = tmp_path / "contigs.fasta"
+    seq = "TAAATGAAATTTTAA"
+    contigs_path.write_text(f">c1\n{seq}\n", encoding="utf-8")
+    calls = {"n": 0}
+
+    def fake_hmmscan(runner, hmm, sequences, output, **kwargs):
+        calls["n"] += 1
+        q = Path(sequences).read_text(encoding="utf-8").splitlines()[0][1:]
+        Path(output).write_text(
+            "7tm_1\tPF00001.24\t350\t" + q + "\t-\t3\t1e-12\t60.0\t0.0\t1\t1\t1e-13\t1e-10\t50.0\t0.0\t1\t100\t1\t3\t1\t3\t0.95\tABC transporter\n",
+            encoding="utf-8",
+        )
+        from extarg.common.hmmer import parse_domtblout
+        return list(parse_domtblout(str(output)))
+
+    monkeypatch.setattr(domain, "run_hmmscan", fake_hmmscan)
+    chunk_dir = tmp_path / "chunks"
+    hits1 = domain.search_domain_hmm(contigs_path, tmp_path / "domain", min_orf_aa=3, chunk_dir=chunk_dir, chunk_size=5000)
+    hits2 = domain.search_domain_hmm(contigs_path, tmp_path / "domain", min_orf_aa=3, chunk_dir=chunk_dir, chunk_size=5000, resume=True)
+
+    assert calls["n"] == 1
+    assert [(h.contig_id, h.start, h.end) for h in hits1] == [(h.contig_id, h.start, h.end) for h in hits2]
+

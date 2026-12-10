@@ -993,14 +993,102 @@ def _materialize_tax_query(
     return output
 
 
+def _candidate_domain_contig_ids(params: dict[str, Any], hits_dir: Path) -> set[str] | None:
+    from extarg.evidence import arg, mge, mrg, taxonomy
+
+    tax_enabled = params.get("tax")
+    if tax_enabled is None:
+        tv = params.get("taxonomy", True)
+        tax_enabled = tv if isinstance(tv, bool) else True
+    loaders = []
+    if params.get("arg", True):
+        loaders.append((hits_dir / "arg_hits.tsv", arg.load_arg_hits, "probe_id"))
+    if params.get("mge", True):
+        loaders.append((hits_dir / "mge_hits.tsv", mge.load_mge_hits, "contig_id"))
+    if params.get("mrg", True):
+        loaders.append((hits_dir / "mrg_hits.tsv", mrg.load_mrg_hits, "contig_id"))
+    if tax_enabled:
+        loaders.append((hits_dir / "tax_hits.tsv", taxonomy.load_tax_hits, "accession"))
+
+    seen_any = False
+    ids: set[str] = set()
+    for path, loader, field in loaders:
+        if not path.is_file():
+            continue
+        seen_any = True
+        for hit in loader(path):
+            value = getattr(hit, field, None)
+            if value:
+                ids.add(str(value))
+    return ids if seen_any else None
+
+
+def _materialize_domain_query(
+    contigs_path: Path, candidate_ids: set[str], run_dir: Path
+) -> Path:
+    from extarg.common.fastx import read_fastx
+
+    output = run_dir / "domain_query.fasta"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("w", encoding="utf-8", newline="\n") as handle:
+        for record in read_fastx(str(contigs_path), min_len=1, max_n_ratio=1.0, trim_q=0):
+            if record.id in candidate_ids:
+                handle.write(f">{record.id}\n{record.seq}\n")
+    return output
+
+
+def _candidate_domain_contig_ids(params: dict[str, Any], hits_dir: Path) -> set[str] | None:
+    from extarg.evidence import arg, mge, mrg, taxonomy
+
+    tax_enabled = params.get("tax")
+    if tax_enabled is None:
+        tv = params.get("taxonomy", True)
+        tax_enabled = tv if isinstance(tv, bool) else True
+    loaders = []
+    if params.get("arg", True):
+        loaders.append((hits_dir / "arg_hits.tsv", arg.load_arg_hits, "probe_id"))
+    if params.get("mge", True):
+        loaders.append((hits_dir / "mge_hits.tsv", mge.load_mge_hits, "contig_id"))
+    if params.get("mrg", True):
+        loaders.append((hits_dir / "mrg_hits.tsv", mrg.load_mrg_hits, "contig_id"))
+    if tax_enabled:
+        loaders.append((hits_dir / "tax_hits.tsv", taxonomy.load_tax_hits, "accession"))
+
+    seen_any = False
+    ids: set[str] = set()
+    for path, loader, field in loaders:
+        if not path.is_file():
+            continue
+        seen_any = True
+        for hit in loader(path):
+            value = getattr(hit, field, None)
+            if value:
+                ids.add(str(value))
+    return ids if seen_any else None
+
+
+def _materialize_domain_query(
+    contigs_path: Path, candidate_ids: set[str], run_dir: Path
+) -> Path:
+    from extarg.common.fastx import read_fastx
+
+    output = run_dir / "domain_query.fasta"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("w", encoding="utf-8", newline="\n") as handle:
+        for record in read_fastx(str(contigs_path), min_len=1, max_n_ratio=1.0, trim_q=0):
+            if record.id in candidate_ids:
+                handle.write(f">{record.id}\n{record.seq}\n")
+    return output
+
+
 def _run_search(params: dict[str, Any]) -> None:
-    """search 步：调用五类检索封装并写出 hits TSV。"""
+    """search ????????????? hits TSV?"""
     from extarg.evidence import arg, domain, mge, mrg, taxonomy
 
     run_dir = _run_dir(params)
     contigs_path = _as_path(params.get("contigs") or run_dir / "contigs.fasta")
     if not contigs_path.is_file():
-        raise PipelineStepError("search", f"contigs.fasta 不存在：{contigs_path}")
+        raise PipelineStepError("search", f"contigs.fasta ????{contigs_path}")
     db_dir = _as_path(params["db"])
     hits_dir = _as_path(params.get("hits_dir") or run_dir / "hits")
     hits_dir.mkdir(parents=True, exist_ok=True)
@@ -1020,7 +1108,7 @@ def _run_search(params: dict[str, Any]) -> None:
     }
     mrg_mode = str(params.get("mrg_mode", "blastx"))
     if mrg_mode not in ("blastn", "blastx"):
-        raise PipelineStepError("search", f"不支持的 mrg_mode：{mrg_mode}")
+        raise PipelineStepError("search", f"???? mrg_mode?{mrg_mode}")
     mrg_common = dict(common)
     mrg_common.update({"mrg_mode": mrg_mode, "blastx": runner.blastx})
 
@@ -1062,7 +1150,7 @@ def _run_search(params: dict[str, Any]) -> None:
             if profile_query is None:
                 raise PipelineStepError(
                     "search",
-                    "启用 --tax-profile 需提供 --tax-profile-query 或 --input-fasta/--r1",
+                    "?? --tax-profile ??? --tax-profile-query ? --input-fasta/--r1",
                 )
             max_queries = params.get("tax_profile_max_queries")
             materialized = _materialize_tax_query(
@@ -1082,10 +1170,20 @@ def _run_search(params: dict[str, Any]) -> None:
                 hits_dir / "tax_profile.tsv",
             )
     if params.get("domain", True):
+        domain_scope = str(params.get("domain_scope", "candidate"))
+        if domain_scope not in ("candidate", "all"):
+            raise PipelineStepError("search", f"???? domain_scope?{domain_scope}")
+        domain_query = contigs_path
+        if domain_scope == "candidate":
+            candidate_ids = _candidate_domain_contig_ids(params, hits_dir)
+            if candidate_ids:
+                domain_query = _materialize_domain_query(contigs_path, candidate_ids, run_dir)
+            elif candidate_ids is not None:
+                domain_query = _materialize_domain_query(contigs_path, set(), run_dir)
         domain_mode = str(params.get("domain_mode", "hmm"))
         if domain_mode == "hmm":
             domain_hits = domain.search_domain_hmm(
-                contigs_path,
+                domain_query,
                 db_dir / "domain.hmm",
                 hmmscan=_as_path(params["hmmscan"]) if params.get("hmmscan") else None,
                 threads=runner.threads,
@@ -1095,13 +1193,16 @@ def _run_search(params: dict[str, Any]) -> None:
                 min_orf_aa=int(params.get("domain_min_orf_aa", 20)),
                 use_ga=bool(params.get("domain_hmm_cut_ga", True)),
                 timeout=int(params.get("hmmscan_timeout", 0)),
+                chunk_size=int(params.get("domain_chunk_size", 2000)),
+                chunk_dir=_as_path(params.get("domain_chunk_dir") or hits_dir / "domain_chunks"),
+                resume=bool(params.get("domain_resume", True)),
             )
         elif domain_mode == "blastn":
             domain_hits = domain.search_domain_markers(
-                contigs_path, db_dir / "domain", **common
+                domain_query, db_dir / "domain", **common
             )
         else:
-            raise PipelineStepError("search", f"不支持的 domain_mode：{domain_mode}")
+            raise PipelineStepError("search", f"???? domain_mode?{domain_mode}")
         domain.write_domain_hits(domain_hits, hits_dir / "domain_hits.tsv")
 
 

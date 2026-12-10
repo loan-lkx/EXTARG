@@ -12,7 +12,7 @@ from typing import Dict, List
 from extarg.assemble.contigs import LocalContig
 from extarg.common.blast import AlignmentRow, BlastRunner, run_blastn
 from extarg.common.fastx import read_fastx
-from extarg.common.hmmer import HmmerDomainHit, HmmerRunner, run_hmmscan
+from extarg.common.hmmer import HmmerDomainHit, HmmerRunner, parse_domtblout, run_hmmscan
 from extarg.evidence import io_utils
 
 _DOMAINHIT_FIELDS = (
@@ -498,40 +498,147 @@ def _map_domain_interval(orf: _Orf, envelope_from: int, envelope_to: int) -> tup
 
 
 def _domain_hits_from_hmmer(
-    orfs: dict[str, _Orf],
+    orfs: dict[str, _Orf] | dict[str, list[_Orf]],
     rows: Iterable[HmmerDomainHit],
 ) -> List[DomainHit]:
     """把 domtblout 记录映射为 contig 坐标系中的 DomainHit 并去重。"""
     best: dict[tuple[str, str, int, int], DomainHit] = {}
     for row in rows:
-        orf = orfs.get(row.query_name)
-        if orf is None:
+        targets = orfs.get(row.query_name)
+        if targets is None:
             continue
-        try:
-            start, end = _map_domain_interval(orf, row.envelope_from, row.envelope_to)
-        except ValueError:
-            continue
-        domain_id = _strip_pfam_version(row.target_accession) or row.target_name
-        domain_name = _clean_domain_token(row.description or row.target_name, row.target_name)
-        hit = DomainHit(
-            contig_id=orf.contig_id,
-            domain_id=domain_id,
-            domain_name=domain_name,
-            source=DomainSource.PFAM,
-            start=start,
-            end=end,
-            evalue=float(row.independent_evalue),
-            score=float(row.domain_score),
-        )
-        key = (hit.contig_id, hit.domain_id, hit.start, hit.end)
-        current = best.get(key)
-        if current is None or (hit.evalue, -hit.score) < (current.evalue, -current.score):
-            best[key] = hit
+        target_orfs = targets if isinstance(targets, list) else [targets]
+        for orf in target_orfs:
+            try:
+                start, end = _map_domain_interval(orf, row.envelope_from, row.envelope_to)
+            except ValueError:
+                continue
+            domain_id = _strip_pfam_version(row.target_accession) or row.target_name
+            domain_name = _clean_domain_token(row.description or row.target_name, row.target_name)
+            hit = DomainHit(
+                contig_id=orf.contig_id,
+                domain_id=domain_id,
+                domain_name=domain_name,
+                source=DomainSource.PFAM,
+                start=start,
+                end=end,
+                evalue=float(row.independent_evalue),
+                score=float(row.domain_score),
+            )
+            key = (hit.contig_id, hit.domain_id, hit.start, hit.end)
+            current = best.get(key)
+            if current is None or (hit.evalue, -hit.score) < (current.evalue, -current.score):
+                best[key] = hit
     return sorted(
         best.values(),
         key=lambda hit: (hit.contig_id, hit.start, hit.end, hit.domain_id),
     )
 
+
+
+
+def _deduplicate_orfs(orfs: list[_Orf]) -> tuple[list[_Orf], dict[str, list[_Orf]]]:
+    reps: list[_Orf] = []
+    mapping: dict[str, list[_Orf]] = {}
+    index: dict[str, str] = {}
+    for orf in orfs:
+        rep_id = index.get(orf.amino_acids)
+        if rep_id is None:
+            index[orf.amino_acids] = orf.orf_id
+            reps.append(orf)
+            mapping[orf.orf_id] = [orf]
+        else:
+            mapping[rep_id].append(orf)
+    return reps, mapping
+
+
+def _chunked(items: list[_Orf], chunk_size: int) -> list[list[_Orf]]:
+    size = max(1, int(chunk_size))
+    return [items[i : i + size] for i in range(0, len(items), size)]
+
+
+def _run_hmmscan_chunks(
+    orfs: list[_Orf],
+    *,
+    hmm_db: Path,
+    hmmscan: str | Path | None,
+    threads: int,
+    evalue: float,
+    journal_path: str | Path | None,
+    step: str,
+    use_ga: bool,
+    timeout: int | None,
+    chunk_size: int,
+    chunk_dir: Path | None,
+    resume: bool,
+) -> list[HmmerDomainHit]:
+    runner = HmmerRunner(hmmscan=Path(hmmscan) if hmmscan is not None else None, threads=threads)
+    chunks = _chunked(orfs, max(1, chunk_size))
+    rows: list[HmmerDomainHit] = []
+    work_dir = Path(chunk_dir) if chunk_dir is not None else None
+    if work_dir is not None:
+        work_dir.mkdir(parents=True, exist_ok=True)
+    for idx, chunk in enumerate(chunks, start=1):
+        if work_dir is not None:
+            base = work_dir / f"chunk_{idx:05d}"
+            faa = Path(f"{base}.faa")
+            domtbl = Path(f"{base}.domtblout")
+            done = Path(f"{base}.done")
+            if resume and done.is_file() and domtbl.is_file():
+                rows.extend(list(parse_domtblout(str(domtbl))))
+                continue
+            with faa.open("w", encoding="utf-8", newline="\n") as handle:
+                for orf in chunk:
+                    handle.write(f">{orf.orf_id}\n{orf.amino_acids}\n")
+            rows.extend(
+                run_hmmscan(
+                    runner,
+                    hmm_db,
+                    faa,
+                    domtbl,
+                    threads=threads,
+                    use_ga=use_ga,
+                    evalue=evalue,
+                    journal_path=str(journal_path) if journal_path is not None else None,
+                    step=step,
+                    timeout=timeout,
+                )
+            )
+            done.write_text("ok\n", encoding="utf-8")
+            continue
+
+        temporary = tempfile.NamedTemporaryFile(
+            mode="w",
+            suffix=".fasta",
+            prefix="extarg_orfs_",
+            delete=False,
+            encoding="utf-8",
+            newline="\n",
+        )
+        orf_path = Path(temporary.name)
+        try:
+            for orf in chunk:
+                temporary.write(f">{orf.orf_id}\n{orf.amino_acids}\n")
+            temporary.close()
+            rows.extend(
+                run_hmmscan(
+                    runner,
+                    hmm_db,
+                    orf_path,
+                    None,
+                    threads=threads,
+                    use_ga=use_ga,
+                    evalue=evalue,
+                    journal_path=str(journal_path) if journal_path is not None else None,
+                    step=step,
+                    timeout=timeout,
+                )
+            )
+        finally:
+            if not temporary.closed:
+                temporary.close()
+            orf_path.unlink(missing_ok=True)
+    return rows
 
 def search_domain_hmm(
     query_fasta: str | Path,
@@ -546,6 +653,9 @@ def search_domain_hmm(
     min_orf_aa: int = 20,
     use_ga: bool = True,
     timeout: int | None = None,
+    chunk_size: int = 2000,
+    chunk_dir: str | Path | None = None,
+    resume: bool = True,
 ) -> List[DomainHit]:
     """用 Pfam-A HMM 扫描 contig 六框翻译产物并产出核酸坐标 DomainHit。
 
@@ -558,40 +668,22 @@ def search_domain_hmm(
     orfs = list(iter_orfs(contigs, min_orf_aa=min_orf_aa))
     if not orfs:
         return []
-    temporary = tempfile.NamedTemporaryFile(
-        mode="w",
-        suffix=".fasta",
-        prefix="extarg_orfs_",
-        delete=False,
-        encoding="utf-8",
-        newline="\n",
+    reps, mapping = _deduplicate_orfs(orfs)
+    rows = _run_hmmscan_chunks(
+        reps,
+        hmm_db=Path(hmm_db),
+        hmmscan=hmmscan,
+        threads=threads,
+        evalue=evalue,
+        journal_path=journal_path,
+        step=step,
+        use_ga=use_ga,
+        timeout=timeout,
+        chunk_size=chunk_size,
+        chunk_dir=Path(chunk_dir) if chunk_dir is not None else None,
+        resume=resume,
     )
-    orf_path = Path(temporary.name)
-    try:
-        for orf in orfs:
-            temporary.write(f">{orf.orf_id}\n{orf.amino_acids}\n")
-        temporary.close()
-        runner = HmmerRunner(
-            hmmscan=Path(hmmscan) if hmmscan is not None else None,
-            threads=threads,
-        )
-        rows = run_hmmscan(
-            runner,
-            Path(hmm_db),
-            orf_path,
-            Path(output) if output is not None else None,
-            threads=threads,
-            use_ga=use_ga,
-            evalue=evalue,
-            journal_path=str(journal_path) if journal_path is not None else None,
-            step=step,
-            timeout=timeout,
-        )
-    finally:
-        if not temporary.closed:
-            temporary.close()
-        orf_path.unlink(missing_ok=True)
-    return _domain_hits_from_hmmer({orf.orf_id: orf for orf in orfs}, rows)
+    return _domain_hits_from_hmmer(mapping, rows)
 
 
 __all__ = [
